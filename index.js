@@ -3,7 +3,7 @@ import { getJson } from "./helper.js";
 const BASE_URL = "https://hacker-news.firebaseio.com/v0";
 
 let allIds = [];
-let currentIndex = 0;
+let curr = 0;
 const PAGE_SIZE = 20;
 
 let isLoading = false;
@@ -38,8 +38,8 @@ const itemFetch = async function (id) {
 
 
 const fetchPostsBatch = async function () {
-  const batch = allIds.slice(currentIndex, currentIndex + PAGE_SIZE);
-  currentIndex += PAGE_SIZE;
+  const batch = allIds.slice(curr, curr + PAGE_SIZE);
+  curr += PAGE_SIZE;
 
   const posts = await Promise.all(
     batch.map((id) =>
@@ -99,8 +99,6 @@ const renderPosts = async function () {
 
   isLoading = false;
 };
-
-/
 
 const fetchComments = async function (kids = []) {
   if (!kids.length) return [];
@@ -193,7 +191,7 @@ const setupLazyLoading = function () {
 
   const observer = new IntersectionObserver(
     async (entries) => {
-      if (entries[0].isIntersecting && currentIndex < allIds.length) {
+      if (entries[0].isIntersecting && curr < allIds.length) {
         await renderPosts();
       }
     },
@@ -292,6 +290,40 @@ const startLiveUpdates = function () {
   liveInterval = setInterval(checkForNewPosts, 5000);
 };
 
+const appendMore = function(posts) {
+    const cont = document.querySelector(".data")
+    const postObj = {}
+
+    const html = posts.sort((a, b) => b.time - a.time).map((post) => {
+        postObj[post.id] = post
+
+        return `
+        <div class="post-card ${type.toLowerCase()}">
+          <div class="post-header">
+            <span class="badge ${type.toLowerCase()}">${type}</span>
+            <span class="author">by ${post.by ?? "unknown"}</span>
+          </div>
+
+          <h3 class="title">${post.title ?? "No title"}</h3>
+
+          ${
+            post.url
+              ? `<a class="link" href="${post.url}" target="_blank">Read more</a>`
+              : ""
+          }
+
+          <button class="comment-btn" data-id="${post.id}">
+            Load comments (${post.descendants ?? 0})
+          </button>
+
+          <div class="comments" id="comments-${post.id}"></div>
+        </div>
+      `;
+    }).join("")
+
+    cont.insertAdjacentHTML("beforeend", html)
+}
+
 
 
 const checkScroll = document.createElement("div")
@@ -321,7 +353,7 @@ const loadMore = async function () {
     }
 
     checkScroll.textContent = "Loading"
-    const posts = await fetch()
+    const posts = await fetchPostsBatch()
     appendMore(posts)
     checkScroll.textContent = ""
 }
