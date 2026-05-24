@@ -12,6 +12,33 @@ const getPostType = function (post) {
   return "Story";
 };
 
+const buildPostCardHtml = function (post) {
+  const type = getPostType(post);
+
+  return `
+    <div class="post-card ${type.toLowerCase()}">
+      <div class="post-header">
+        <span class="badge ${type.toLowerCase()}">${type}</span>
+        <span class="author">by ${post.by ?? "unknown"}</span>
+      </div>
+
+      <h3 class="title">${post.title ?? "No title"}</h3>
+
+      ${
+        post.url
+          ? `<a class="link" href="${post.url}" target="_blank">Read more</a>`
+          : ""
+      }
+
+      <button class="comment-btn" data-id="${post.id}">
+        Load comments (${post.descendants ?? 0})
+      </button>
+
+      <div class="comments" id="comments-${post.id}"></div>
+    </div>
+  `;
+};
+
 const renderPosts = async function () {
   if (cacheManager.isFetching()) return;
 
@@ -19,37 +46,10 @@ const renderPosts = async function () {
 
   cachedPosts.push(...posts);
   const container = document.querySelector(".data");
-
-  const html = posts
-    .map((post) => {
-      const type = getPostType(post);
-
-      return `
-        <div class="post-card ${type.toLowerCase()}">
-          <div class="post-header">
-            <span class="badge ${type.toLowerCase()}">${type}</span>
-            <span class="author">by ${post.by ?? "unknown"}</span>
-          </div>
-
-          <h3 class="title">${post.title ?? "No title"}</h3>
-
-          ${
-            post.url
-              ? `<a class="link" href="${post.url}" target="_blank">Read more</a>`
-              : ""
-          }
-
-          <button class="comment-btn" data-id="${post.id}">
-            Load comments (${post.descendants ?? 0})
-          </button>
-
-          <div class="comments" id="comments-${post.id}"></div>
-        </div>
-      `;
-    })
-    .join("");
-
-  container.insertAdjacentHTML("beforeend", html);
+  container.insertAdjacentHTML(
+    "beforeend",
+    posts.map(buildPostCardHtml).join(""),
+  );
 };
 
 function renderComments(comments, container) {
@@ -150,8 +150,12 @@ function setupLazyLoading() {
 
 async function checkForNewPosts() {
   try {
+    const anchorId = cachedPosts[0]?.id;
+    if (!anchorId) return;
+
     const freshIds = await cacheManager.fetchFeedIds();
-    const newIds = cacheManager.findNewFeedIds(freshIds);
+    const loadedIds = cachedPosts.map((post) => post.id);
+    const newIds = cacheManager.findNewFeedIds(freshIds, anchorId, loadedIds);
 
     if (newIds.length === 0) return;
 
@@ -184,41 +188,17 @@ document.addEventListener("click", async function (e) {
     newPostsBuffer.map((id) => cacheManager.getItem(id)),
   );
 
-  cachedPosts.unshift(...newPosts);
+  const sorted = newPosts.sort((a, b) => b.time - a.time);
+  cachedPosts.unshift(...sorted);
+  cacheManager.prependToFeed(newPostsBuffer);
 
   const container = document.querySelector(".data");
-
-  const html = newPosts
-    .map((post) => {
-      const type = getPostType(post);
-
-      return `
-        <div class="post-card ${type.toLowerCase()}">
-          <div class="post-header">
-            <span class="badge ${type.toLowerCase()}">${type}</span>
-            <span class="author">by ${post.by ?? "unknown"}</span>
-          </div>
-
-          <h3 class="title">${post.title ?? "No title"}</h3>
-
-          ${
-            post.url
-              ? `<a class="link" href="${post.url}" target="_blank">Read more</a>`
-              : ""
-          }
-
-          <button class="comment-btn" data-id="${post.id}">
-            Load comments (${post.descendants ?? 0})
-          </button>
-
-          <div class="comments" id="comments-${post.id}"></div>
-        </div>
-      `;
-    })
-    .join("");
-
-  container.insertAdjacentHTML("afterbegin", html);
+  container.insertAdjacentHTML(
+    "afterbegin",
+    sorted.map(buildPostCardHtml).join(""),
+  );
   newPostsBuffer = [];
+  window.scrollTo({ top: 0, behavior: "smooth" });
   const banner = document.querySelector(".live-banner");
 
   if (banner) banner.remove();
@@ -230,44 +210,17 @@ function startLiveUpdates() {
 
 function appendMore(posts) {
   const cont = document.querySelector(".data");
-  const postObj = {};
-
-  const html = posts
-    .sort((a, b) => b.time - a.time)
-    .map((post) => {
-      postObj[post.id] = post;
-      const type = getPostType(post);
-
-      return `
-        <div class="post-card ${type.toLowerCase()}">
-          <div class="post-header">
-            <span class="badge ${type.toLowerCase()}">${type}</span>
-            <span class="author">by ${post.by ?? "unknown"}</span>
-          </div>
-
-          <h3 class="title">${post.title ?? "No title"}</h3>
-
-          ${
-            post.url
-              ? `<a class="link" href="${post.url}" target="_blank">Read more</a>`
-              : ""
-          }
-
-          <button class="comment-btn" data-id="${post.id}">
-            Load comments (${post.descendants ?? 0})
-          </button>
-
-          <div class="comments" id="comments-${post.id}"></div>
-        </div>
-      `;
-    })
-    .join("");
-
-  cont.insertAdjacentHTML("beforeend", html);
+  cont.insertAdjacentHTML(
+    "beforeend",
+    posts
+      .sort((a, b) => b.time - a.time)
+      .map(buildPostCardHtml)
+      .join(""),
+  );
 }
 
 const init = async function () {
-  await cacheManager.setFeed("newstories");
+  await cacheManager.setFeed("topstories");
   await renderPosts();
   setupLazyLoading();
   startLiveUpdates();
