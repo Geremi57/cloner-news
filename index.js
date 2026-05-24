@@ -1,4 +1,5 @@
 import { getJson } from "./helper.js";
+import cacheManager from "./cacheManager.js";
 
 let allIds = [];
 let curr = 0;
@@ -156,7 +157,7 @@ const observer = new IntersectionObserver(
 observer.observe(checkScroll);
 
 async function loadMore() {
-  if (curr > allIds.length) {
+  if (!cacheManager.hasMoreItems()) {
     checkScroll.textContent = "No more Posts";
     observer.unobserve(checkScroll);
     return;

@@ -2,7 +2,7 @@
 
 /**
  * @typedef {Object} HNItem
- * 
+ *
  * @property {number} id - The item's unique ID.
  * @property {boolean} [deleted] - True if the item is deleted.
  * @property {"job"|"story"|"comment"|"poll"|"pollopt"} type - The type of item.
@@ -22,41 +22,60 @@
 
 class HackerNewsCacheManager {
   static #instance = null;
-  
+  static #STORAGE_KEY = "hn_cache";
+
   /** @type {Map<number, HNItem>} Replaces 'cache' object */
   #memoryCache = new Map();
-  
+
   /** @type {number[]} Replaces 'allIds' */
   #currentFeedIds = [];
-  
+
   /** @type {number} Replaces 'curr' */
   #currentIndex = 0;
-  
+
   /** @type {number} Replaces 'range' */
   #limit = 10;
-  
+
   /** @type {boolean} Replaces 'isLoading' lock */
   #isFetching = false;
 
   constructor() {
     if (HackerNewsCacheManager.#instance) {
-      throw new Error("Use HackerNewsCacheManager.getInstance() to access this class.");
+      throw new Error(
+        "Use HackerNewsCacheManager.getInstance() to access this class.",
+      );
     }
   }
 
   static getInstance() {
-    // TODO: Implement Singleton instantiation logic
+    if (!HackerNewsCacheManager.#instance) {
+      HackerNewsCacheManager.#instance = new HackerNewsCacheManager();
+    }
+
+    return HackerNewsCacheManager.#instance;
   }
 
   init() {
-    // TODO: Implement initialization logic (load sessionStorage to memory)
+    if (typeof sessionStorage === "undefined") return;
+
+    const stored = sessionStorage.getItem(HackerNewsCacheManager.#STORAGE_KEY);
+    if (!stored) return;
+
+    try {
+      const parsed = /** @type {Record<string, HNItem>} */ (JSON.parse(stored));
+      for (const [id, item] of Object.entries(parsed)) {
+        this.#memoryCache.set(Number(id), item);
+      }
+    } catch {
+      sessionStorage.removeItem(HackerNewsCacheManager.#STORAGE_KEY);
+    }
   }
 
   // --- Private Utility Methods ---
 
   /**
    * Internal wrapper for fetch requests (replaces helper.js getJson).
-   * @param {string} url 
+   * @param {string} url
    * @returns {Promise<any>}
    */
   async #getJson(url) {
@@ -65,9 +84,9 @@ class HackerNewsCacheManager {
 
   /**
    * Internal retry logic for resilient fetching (replaces retryFetch).
-   * @param {string} url 
-   * @param {number} [retries=3] 
-   * @param {number} [delay=500] 
+   * @param {string} url
+   * @param {number} [retries=3]
+   * @param {number} [delay=500]
    * @returns {Promise<any>}
    */
   async #retryFetch(url, retries = 3, delay = 500) {
@@ -79,7 +98,7 @@ class HackerNewsCacheManager {
   /**
    * Initializes a feed (e.g., topstories) and resets pagination state.
    * Replaces `getIds()` but makes it dynamic for different feeds.
-   * @param {"topstories"|"newstories"|"jobstories"} feedType 
+   * @param {"topstories"|"newstories"|"jobstories"} feedType
    * @returns {Promise<void>}
    */
   async setFeed(feedType) {
@@ -89,7 +108,7 @@ class HackerNewsCacheManager {
   /**
    * Fetches an individual item using caching and retries.
    * Replaces `itemFetch(id)`.
-   * @param {number} id 
+   * @param {number} id
    * @returns {Promise<HNItem>}
    */
   async getItem(id) {
@@ -97,12 +116,12 @@ class HackerNewsCacheManager {
   }
 
   /**
-   * Slices the next batch of IDs and fetches their data. 
+   * Slices the next batch of IDs and fetches their data.
    * Replaces `fetch()` logic.
    * @returns {Promise<HNItem[]>} An array of sorted items for the next page.
    */
   async fetchNextBatch() {
-    // TODO: 
+    // TODO:
     // 1. Check if #isFetching is true to prevent duplicate calls.
     // 2. Slice #currentFeedIds using #currentIndex and #limit.
     // 3. Map slice to this.getItem(id) using Promise.all.
@@ -122,15 +141,14 @@ class HackerNewsCacheManager {
 
   /**
    * Checks if there are more items to load in the current feed.
-   * Useful for the UI IntersectionObserver logic.
    * @returns {boolean}
    */
   hasMoreItems() {
-    // TODO: Return true if #currentIndex < #currentFeedIds.length
+    return this.#currentIndex < this.#currentFeedIds.length;
   }
 }
 
 const cacheManager = HackerNewsCacheManager.getInstance();
-cacheManager.init(); 
+cacheManager.init();
 
 export default cacheManager;
