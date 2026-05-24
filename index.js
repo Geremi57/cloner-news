@@ -191,13 +191,26 @@ const setupLazyLoading = function () {
 
   const observer = new IntersectionObserver(
     async (entries) => {
-      if (entries[0].isIntersecting && curr < allIds.length) {
-        await renderPosts();
+    const entry = entries[0];
+      if (!entry.isIntersecting || isLoading) return; 
+
+      if (curr >= allIds.length) {
+        observerTarget.textContent = "No more posts";
+        observer.unobserve(observerTarget);
+        return;
+      }else {
+          observerTarget.textContent = "Loading"
+      }
+
+      try {
+        const posts = await fetchPostsBatch();
+        appendMore(posts);
+      } catch (err) {
+        observerTarget.textContent = "Failed to load. Scroll to retry.";
       }
     },
     { threshold: 0.1 }
   );
-
   observer.observe(observerTarget);
 };
 
@@ -293,9 +306,11 @@ const startLiveUpdates = function () {
 const appendMore = function(posts) {
     const cont = document.querySelector(".data")
     const postObj = {}
-
+    
+    
     const html = posts.sort((a, b) => b.time - a.time).map((post) => {
-        postObj[post.id] = post
+      postObj[post.id] = post
+      const type = getPostType(post);
 
         return `
         <div class="post-card ${type.toLowerCase()}">
@@ -326,37 +341,19 @@ const appendMore = function(posts) {
 
 
 
-const checkScroll = document.createElement("div")
-checkScroll.id = "checkScroll"
 
-document.querySelector(".data").after(checkScroll)
+// const observer = new IntersectionObserver(async (entries) => {
+//     const entry = entries[0]
 
+//     if (entry.isIntersecting) {
+//         await loadMore()
+//     }
+// }, {
+//     threshold: 1.0
+// })
 
-const observer = new IntersectionObserver(async (entries) => {
-    const entry = entries[0]
+// observer.observe(checkScroll)
 
-    if (entry.isIntersecting) {
-        await loadMore()
-    }
-}, {
-    threshold: 1.0
-})
-
-observer.observe(checkScroll)
-
-
-const loadMore = async function () {
-    if (curr > allIds.length) {
-        checkScroll.textContent = "No more Posts"
-        observer.unobserve(checkScroll)
-        return
-    }
-
-    checkScroll.textContent = "Loading"
-    const posts = await fetchPostsBatch()
-    appendMore(posts)
-    checkScroll.textContent = ""
-}
 
 
 const init = async function () {
