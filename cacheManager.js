@@ -25,19 +25,15 @@ class HackerNewsCacheManager {
   static #STORAGE_KEY = "hn_cache";
   static #BASE_URL = "https://hacker-news.firebaseio.com/v0";
 
-  /** @type {Map<number, HNItem>} Replaces 'cache' object */
+  /** @type {Map<number, HNItem>} */
   #memoryCache = new Map();
-
-  /** @type {number[]} Replaces 'allIds' */
+  /** @type {number[]} */
   #currentFeedIds = [];
-
-  /** @type {number} Replaces 'curr' */
+  /** @type {number} */
   #currentIndex = 0;
-
-  /** @type {number} Replaces 'PAGE_SIZE' / 'range' */
+  /** @type {number} */
   #limit = 20;
-
-  /** @type {boolean} Replaces 'isLoading' lock */
+  /** @type {boolean} */
   #isFetching = false;
 
   constructor() {
@@ -74,13 +70,11 @@ class HackerNewsCacheManager {
 
   #persistToSession() {
     if (typeof sessionStorage === "undefined") return;
-    const serialized = JSON.stringify(
-      Object.fromEntries(this.#memoryCache),
-    );
+
+    const serialized = JSON.stringify(Object.fromEntries(this.#memoryCache));
+
     sessionStorage.setItem(HackerNewsCacheManager.#STORAGE_KEY, serialized);
   }
-
-  // --- Private Utility Methods ---
 
   /**
    * Internal wrapper for fetch requests (replaces helper.js getJson).
@@ -90,7 +84,9 @@ class HackerNewsCacheManager {
   async #getJson(url) {
     const response = await fetch(url);
     const res = await response.json();
+
     if (!res) throw new Error("Error fetching data");
+
     return res;
   }
 
@@ -107,12 +103,11 @@ class HackerNewsCacheManager {
         return await this.#getJson(url);
       } catch (err) {
         if (i === retries - 1) throw err;
+
         await new Promise((res) => setTimeout(res, delay * 2 ** i));
       }
     }
   }
-
-  // --- Public Data Methods ---
 
   /**
    * Initializes a feed (e.g., topstories) and resets pagination state.
@@ -124,6 +119,7 @@ class HackerNewsCacheManager {
     this.#currentFeedIds = await this.#getJson(
       `${HackerNewsCacheManager.#BASE_URL}/${feedType}.json`,
     );
+
     this.#currentIndex = 0;
   }
 
@@ -139,7 +135,10 @@ class HackerNewsCacheManager {
     }
 
     if (typeof sessionStorage !== "undefined") {
-      const stored = sessionStorage.getItem(HackerNewsCacheManager.#STORAGE_KEY);
+      const stored = sessionStorage.getItem(
+        HackerNewsCacheManager.#STORAGE_KEY,
+      );
+
       if (stored) {
         try {
           const parsed = /** @type {Record<string, HNItem>} */ (
@@ -158,10 +157,12 @@ class HackerNewsCacheManager {
     const item = await this.#retryFetch(
       `${HackerNewsCacheManager.#BASE_URL}/item/${id}.json`,
     );
+
     if (item) {
       this.#memoryCache.set(id, item);
       this.#persistToSession();
     }
+
     return item;
   }
 
@@ -179,9 +180,10 @@ class HackerNewsCacheManager {
         this.#currentIndex,
         this.#currentIndex + this.#limit,
       );
-      this.#currentIndex += this.#limit;
 
+      this.#currentIndex += this.#limit;
       const items = await Promise.all(batch.map((id) => this.getItem(id)));
+
       return items.sort((a, b) => b.time - a.time);
     } finally {
       this.#isFetching = false;

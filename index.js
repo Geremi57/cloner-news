@@ -6,7 +6,9 @@ let liveInterval = null;
 
 const getPostType = function (post) {
   if (post.type === "job") return "Job";
+
   if (post.type === "poll") return "Poll";
+
   return "Story";
 };
 
@@ -14,6 +16,7 @@ const renderPosts = async function () {
   if (cacheManager.isFetching()) return;
 
   const posts = await cacheManager.fetchNextBatch();
+
   cachedPosts.push(...posts);
   const container = document.querySelector(".data");
 
@@ -141,6 +144,7 @@ function setupLazyLoading() {
     },
     { threshold: 0.1 },
   );
+
   observer.observe(observerTarget);
 }
 
@@ -214,10 +218,9 @@ document.addEventListener("click", async function (e) {
     .join("");
 
   container.insertAdjacentHTML("afterbegin", html);
-
   newPostsBuffer = [];
-
   const banner = document.querySelector(".live-banner");
+
   if (banner) banner.remove();
 });
 
@@ -264,7 +267,7 @@ function appendMore(posts) {
 }
 
 const init = async function () {
-  await cacheManager.setFeed("topstories");
+  await cacheManager.setFeed("newstories");
   await renderPosts();
   setupLazyLoading();
   startLiveUpdates();
