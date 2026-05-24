@@ -23,6 +23,7 @@
 class HackerNewsCacheManager {
   static #instance = null;
   static #STORAGE_KEY = "hn_cache";
+  static #BASE_URL = "https://hacker-news.firebaseio.com/v0";
 
   /** @type {Map<number, HNItem>} Replaces 'cache' object */
   #memoryCache = new Map();
@@ -33,8 +34,8 @@ class HackerNewsCacheManager {
   /** @type {number} Replaces 'curr' */
   #currentIndex = 0;
 
-  /** @type {number} Replaces 'range' */
-  #limit = 10;
+  /** @type {number} Replaces 'PAGE_SIZE' / 'range' */
+  #limit = 20;
 
   /** @type {boolean} Replaces 'isLoading' lock */
   #isFetching = false;
@@ -79,7 +80,10 @@ class HackerNewsCacheManager {
    * @returns {Promise<any>}
    */
   async #getJson(url) {
-    // TODO: Implement fetch and parse logic
+    const response = await fetch(url);
+    const res = await response.json();
+    if (!res) throw new Error("Error fetching data");
+    return res;
   }
 
   /**
@@ -90,7 +94,14 @@ class HackerNewsCacheManager {
    * @returns {Promise<any>}
    */
   async #retryFetch(url, retries = 3, delay = 500) {
-    // TODO: Implement retry with exponential backoff
+    for (let i = 0; i < retries; i++) {
+      try {
+        return await this.#getJson(url);
+      } catch (err) {
+        if (i === retries - 1) throw err;
+        await new Promise((res) => setTimeout(res, delay * 2 ** i));
+      }
+    }
   }
 
   // --- Public Data Methods ---
