@@ -1,8 +1,7 @@
 import cacheManager from "./cacheManager.js";
+import { createLiveBannerController } from "./liveBanner.js";
 
 let cachedPosts = [];
-let newPostsBuffer = [];
-let liveInterval = null;
 
 const getPostType = function (post) {
   if (post.type === "job") return "Job";
@@ -38,6 +37,21 @@ const buildPostCardHtml = function (post) {
     </div>
   `;
 };
+
+const liveBanner = createLiveBannerController({
+  getAnchorState: () => ({
+    anchorId: cachedPosts[0]?.id,
+    loadedIds: cachedPosts.map((post) => post.id),
+  }),
+  onNewPostsLoaded: async (posts, ids) => {
+    cachedPosts.unshift(...posts);
+    cacheManager.prependToFeed(ids);
+
+    document
+      .querySelector(".data")
+      .insertAdjacentHTML("afterbegin", posts.map(buildPostCardHtml).join(""));
+  },
+});
 
 const renderPosts = async function () {
   if (cacheManager.isFetching()) return;
@@ -148,66 +162,6 @@ function setupLazyLoading() {
   observer.observe(observerTarget);
 }
 
-async function checkForNewPosts() {
-  try {
-    const anchorId = cachedPosts[0]?.id;
-    if (!anchorId) return;
-
-    const freshIds = await cacheManager.fetchFeedIds();
-    const loadedIds = cachedPosts.map((post) => post.id);
-    const newIds = cacheManager.findNewFeedIds(freshIds, anchorId, loadedIds);
-
-    if (newIds.length === 0) return;
-
-    newPostsBuffer = newIds;
-    showLiveBanner(newIds.length);
-  } catch (err) {
-    console.error("Live update failed", err);
-  }
-}
-
-function showLiveBanner(count) {
-  let banner = document.querySelector(".live-banner");
-
-  if (!banner) {
-    banner = document.createElement("div");
-    banner.className = "live-banner";
-    document.body.prepend(banner);
-  }
-
-  banner.innerHTML = `
-    🔴 ${count} new post(s) available
-    <button id="load-new">Load</button>
-  `;
-}
-
-document.addEventListener("click", async function (e) {
-  if (e.target.id !== "load-new") return;
-
-  const newPosts = await Promise.all(
-    newPostsBuffer.map((id) => cacheManager.getItem(id)),
-  );
-
-  const sorted = newPosts.sort((a, b) => b.time - a.time);
-  cachedPosts.unshift(...sorted);
-  cacheManager.prependToFeed(newPostsBuffer);
-
-  const container = document.querySelector(".data");
-  container.insertAdjacentHTML(
-    "afterbegin",
-    sorted.map(buildPostCardHtml).join(""),
-  );
-  newPostsBuffer = [];
-  window.scrollTo({ top: 0, behavior: "smooth" });
-  const banner = document.querySelector(".live-banner");
-
-  if (banner) banner.remove();
-});
-
-function startLiveUpdates() {
-  liveInterval = setInterval(checkForNewPosts, 5000);
-}
-
 function appendMore(posts) {
   const cont = document.querySelector(".data");
   cont.insertAdjacentHTML(
@@ -223,7 +177,7 @@ const init = async function () {
   await cacheManager.setFeed("topstories");
   await renderPosts();
   setupLazyLoading();
-  startLiveUpdates();
+  liveBanner.start();
 };
 
 init();

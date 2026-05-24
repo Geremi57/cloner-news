@@ -47,7 +47,10 @@ function hideLiveBanner() {
  * @param {() => { anchorId?: number, loadedIds: number[] }} options.getAnchorState
  * @param {(posts: object[], ids: number[]) => Promise<void>} options.onNewPostsLoaded
  */
-export function createLiveBannerController({ getAnchorState, onNewPostsLoaded }) {
+export function createLiveBannerController({
+  getAnchorState,
+  onNewPostsLoaded,
+}) {
   let newPostsBuffer = [];
   let liveInterval = null;
   let snoozeTimeout = null;
@@ -75,7 +78,9 @@ export function createLiveBannerController({ getAnchorState, onNewPostsLoaded })
     if (newPostsBuffer.length === 0) return;
 
     const ids = [...newPostsBuffer];
-    const newPosts = await Promise.all(ids.map((id) => cacheManager.getItem(id)));
+    const newPosts = await Promise.all(
+      ids.map((id) => cacheManager.getItem(id)),
+    );
     const sorted = newPosts.sort((a, b) => b.time - a.time);
 
     await onNewPostsLoaded(sorted, ids);
