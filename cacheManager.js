@@ -72,6 +72,14 @@ class HackerNewsCacheManager {
     }
   }
 
+  #persistToSession() {
+    if (typeof sessionStorage === "undefined") return;
+    const serialized = JSON.stringify(
+      Object.fromEntries(this.#memoryCache),
+    );
+    sessionStorage.setItem(HackerNewsCacheManager.#STORAGE_KEY, serialized);
+  }
+
   // --- Private Utility Methods ---
 
   /**
@@ -123,7 +131,35 @@ class HackerNewsCacheManager {
    * @returns {Promise<HNItem>}
    */
   async getItem(id) {
-    // TODO: Check Memory -> Check SessionStorage -> #retryFetch -> Save to Caches
+    if (this.#memoryCache.has(id)) {
+      return /** @type {HNItem} */ (this.#memoryCache.get(id));
+    }
+
+    if (typeof sessionStorage !== "undefined") {
+      const stored = sessionStorage.getItem(HackerNewsCacheManager.#STORAGE_KEY);
+      if (stored) {
+        try {
+          const parsed = /** @type {Record<string, HNItem>} */ (
+            JSON.parse(stored)
+          );
+          if (parsed[id]) {
+            this.#memoryCache.set(id, parsed[id]);
+            return parsed[id];
+          }
+        } catch {
+          sessionStorage.removeItem(HackerNewsCacheManager.#STORAGE_KEY);
+        }
+      }
+    }
+
+    const item = await this.#retryFetch(
+      `${HackerNewsCacheManager.#BASE_URL}/item/${id}.json`,
+    );
+    if (item) {
+      this.#memoryCache.set(id, item);
+      this.#persistToSession();
+    }
+    return item;
   }
 
   /**
