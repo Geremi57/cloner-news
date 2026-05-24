@@ -84,3 +84,27 @@ body {
   font-size: 13px;
   margin-top: 5px;
 }
+.live-banner {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #111;
+  color: white;
+  padding: 10px 15px;
+  border-radius: 20px;
+  font-size: 13px;
+  z-index: 999;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.live-banner button {
+  background: #1a73e8;
+  border: none;
+  color: white;
+  padding: 5px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+}
