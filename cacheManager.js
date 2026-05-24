@@ -29,6 +29,8 @@ class HackerNewsCacheManager {
   #memoryCache = new Map();
   /** @type {number[]} */
   #currentFeedIds = [];
+  /** @type {"topstories"|"newstories"|"jobstories"} */
+  #currentFeedType = "topstories";
   /** @type {number} */
   #currentIndex = 0;
   /** @type {number} */
@@ -116,6 +118,7 @@ class HackerNewsCacheManager {
    * @returns {Promise<void>}
    */
   async setFeed(feedType) {
+    this.#currentFeedType = feedType;
     this.#currentFeedIds = await this.#getJson(
       `${HackerNewsCacheManager.#BASE_URL}/${feedType}.json`,
     );
@@ -216,22 +219,39 @@ class HackerNewsCacheManager {
 
   /**
    * Fetches the latest feed ID list without altering pagination state.
-   * @param {"topstories"|"newstories"|"jobstories"} [feedType="topstories"]
    * @returns {Promise<number[]>}
    */
-  async fetchFeedIds(feedType = "topstories") {
+  async fetchFeedIds() {
     return this.#getJson(
-      `${HackerNewsCacheManager.#BASE_URL}/${feedType}.json`,
+      `${HackerNewsCacheManager.#BASE_URL}/${this.#currentFeedType}.json`,
     );
   }
 
   /**
-   * IDs not yet present in the loaded feed.
+   * IDs in the fresh feed that rank above the anchor (newer than the top loaded item).
    * @param {number[]} freshIds
+   * @param {number} anchorId - ID of the first item currently shown in the feed.
+   * @param {number[]} [loadedIds=[]]
    * @returns {number[]}
    */
-  findNewFeedIds(freshIds) {
-    return freshIds.filter((id) => !this.#currentFeedIds.includes(id));
+  findNewFeedIds(freshIds, anchorId, loadedIds = []) {
+    if (!anchorId) return [];
+
+    const anchorIndex = freshIds.indexOf(anchorId);
+    if (anchorIndex > 0) return freshIds.slice(0, anchorIndex);
+    if (anchorIndex === 0) return [];
+
+    const loaded = new Set(loadedIds);
+    return freshIds.filter((id) => !loaded.has(id));
+  }
+
+  /**
+   * Prepends newly loaded IDs to the tracked feed list.
+   * @param {number[]} ids
+   */
+  prependToFeed(ids) {
+    const unique = ids.filter((id) => !this.#currentFeedIds.includes(id));
+    this.#currentFeedIds = [...unique, ...this.#currentFeedIds];
   }
 
   /**
