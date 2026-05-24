@@ -1,108 +1,93 @@
 import { getJson } from "./helper.js";
 
+const BASE_URL = "https://hacker-news.firebaseio.com/v0";
 
-let allIds = []
-let curr = 0
-const range = 20
+let allIds = [];
+let currentIndex = 0;
+const PAGE_SIZE = 20;
+let isLoading = false;
 
-const getIds = async function(){  const batch = allIds.slice(curr, curr + range);
+/**
+ * Load all story IDs once
+ */
+const loadIds = async function () {
+  allIds = await getJson(`${BASE_URL}/topstories.json`);
+};
 
-   allIds = await getJson(`https://hacker-news.firebaseio.com/v0/topstories.json`)
-}
+/**
+ * Fetch next batch of posts
+ */
+const fetchPostsBatch = async function () {
+  const batch = allIds.slice(currentIndex, currentIndex + PAGE_SIZE);
+  currentIndex += PAGE_SIZE;
 
-
-
-const fetch = async function(){
-//    let  data = await getJson(`https://hacker-news.firebaseio.com/v0/topstories.json`)
-
-//    const arr = data.map((el => {
-
-//     let dt = fetch(`https://hacker-news.firebaseio.com/v0/item/${el}.json?print=pretty
-//    `).then(response => {
-//     if (!response.ok) {
-//       throw new Error('Network response was not ok');
-//     }
-//     return response.json(); 
-//   })
-//   .then(data => {
-//     console.log(data); 
-//   })
-//   .catch(error => {
-//     console.error('There was a problem:', error);
-//    } )
-
-//     return dt
-//     }))
-
-// //    const actData = arr.map(())
-//     console.log(arr)
-
- const batch = allIds.slice(curr, curr + range);
-  curr += range;
-
-  const items = await Promise.all(
-    batch.map((id => {
-     return getJson(`https://hacker-news.firebaseio.com/v0/item/${id}.json`)
-      
-}))
-  );
-
-  return items;
-
-}
-
-const fetchComments = async function(ids){
-    if (!ids || ids.length === 0) return [];
-
-    const comments = await Promise.all(
-    ids.map(id =>
-      getJson(`https://hacker-news.firebaseio.com/v0/item/${id}.json`)
+  const posts = await Promise.all(
+    batch.map((id) =>
+      getJson(`${BASE_URL}/item/${id}.json`)
     )
   );
 
-  return comments
-    .filter(c => c && !c.deleted && !c.dead)
-    .sort((a, b) => b.time - a.time);
-}
-
-const fetchAll = async function(){
-    const posts = await fetch(); 
-
-//   const merged = await Promise.all(
-//     posts.map(async (post) => {
-//       const comments = await fetchComments(post.kids);
-//       return { ...post, kids: comments }; 
-//     })
-//   );
-
   return posts;
-}
+};
 
+/**
+ * Render posts into DOM
+ */
+const renderPosts = async function () {
+  if (isLoading) return;
+  isLoading = true;
 
-const renderData = async function(){
-    const all = await fetchAll()
-    const onPage = document.querySelector(".data")
-    const data = all.map((el => {
-        return `
-        <div>
-            <h4>${el.by}</h4>
-            <a target="new" href=${el.url}>${el.url}</a>
+  const posts = await fetchPostsBatch();
+  const container = document.querySelector(".data");
+
+  const html = posts
+    .map((post) => {
+      return `
+        <div class="post">
+          <h4>${post.by ?? "unknown"}</h4>
+          <a href="${post.url ?? "#"}" target="_blank">
+            ${post.title ?? "no title"}
+          </a>
         </div>
-        `
-    }))
+      `;
+    })
+    .join("");
 
-    onPage.innerHTML = data
-}
+  container.insertAdjacentHTML("beforeend", html);
 
-await getIds();
+  isLoading = false;
+};
 
-await fetchAll()
+/**
+ * Setup infinite scroll using IntersectionObserver
+ */
+const setupLazyLoading = function () {
+  const observerTarget = document.querySelector(".observer");
 
-const res = await fetchAll()
+  const observer = new IntersectionObserver(
+    async (entries) => {
+      const entry = entries[0];
 
-console.log(res)
+      if (entry.isIntersecting && currentIndex < allIds.length) {
+        await renderPosts();
+      }
+    },
+    {
+      root: null,
+      threshold: 0.1,
+    }
+  );
 
+  observer.observe(observerTarget);
+};
 
-renderData()
-// console.log(await fetch())
-fetch()
+/**
+ * Init app
+ */
+const init = async function () {
+  await loadIds();
+  await renderPosts();
+  setupLazyLoading();
+};
+
+init();
