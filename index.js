@@ -1,20 +1,23 @@
 import { getJson } from "./helper.js";
 
 
-let allIds = []
-let curr = 0
-const range = 10
-const cache = {}
-let isLoading = false
-
 
 const BASE_URL = "https://hacker-news.firebaseio.com/v0";
 
-const getIds = async function(){  
-    const batch = allIds.slice(curr, curr + range);
+let allIds = [];
+let curr = 0;
+const PAGE_SIZE = 20;
 
-   allIds = await getJson(`https://hacker-news.firebaseio.com/v0/topstories.json`)
-}
+let isLoading = false;
+let cachedPosts = [];
+let cache = []
+let newPostsBuffer = [];
+let liveInterval = null;
+
+const loadIds = async function () {
+  const ids = await getJson(`${BASE_URL}/topstories.json`);
+  allIds = ids;
+};
 
 const retryFetch = async function (url, retries = 3, delay = 500) {
     for (let i = 0; i < retries; i++) {
@@ -36,79 +39,27 @@ const itemFetch = async function (id) {
 }
 
 
-const fetch = async function(){
-//    let  data = await getJson(`https://hacker-news.firebaseio.com/v0/topstories.json`)
-
-//    const arr = data.map((el => {
-
-//     let dt = fetch(`https://hacker-news.firebaseio.com/v0/item/${el}.json?print=pretty
-//    `).then(response => {
-//     if (!response.ok) {
-//       throw new Error('Network response was not ok');
-//     }
-//     return response.json(); 
-//   })
-//   .then(data => {
-//     console.log(data); 
-//   })
-//   .catch(error => {
-//     console.error('There was a problem:', error);
-//    } )
-
-//     return dt
-//     }))
-
-// //    const actData = arr.map(())
-//     console.log(arr)
-
- const batch = allIds.slice(curr, curr + range);
-  curr += range;
-
-  const items = await Promise.all(
-    batch.map(id => 
-     itemFetch(id)))
-
-  return items.sort((a,b) => b.time - a.time)
-}
-
-const fetchComments = async function(ids){
-    if (!ids || ids.length === 0) return [];
-
-    const comments = await Promise.all(
-    ids.map(id =>
-      getJson(`https://hacker-news.firebaseio.com/v0/item/${id}.json`)
-    )
-  );
-
-  return comments
-    .filter(c => c && !c.deleted && !c.dead)
-    .sort((a, b) => b.time - a.time);
-}
-
-const fetchAll = async function(){
-    const posts = await fetch(); 
-
-//   const merged = await Promise.all(
-//     posts.map(async (post) => {
-//       const comments = await fetchComments(post.kids);
-//       return { ...post, kids: comments }; 
-//     })
-//   );
-}
-
-
 const fetchPostsBatch = async function () {
-  const batch = allIds.slice(curr, curr + range);
-  curr += range;
+  const batch = allIds.slice(curr, curr + PAGE_SIZE);
+  curr += PAGE_SIZE;
 
   const posts = await Promise.all(
     batch.map((id) =>
-      getJson(`${BASE_URL}/item/${id}.json`)
+      itemFetch(id)
     )
   );
 
-  return posts;
+  cachedPosts.push(...posts);
+
+  return posts.sort((a,b) => b.time - a.time)
 };
+
+const getPostType = function (post) {
+  if (post.type === "job") return "Job";
+  if (post.type === "poll") return "Poll";
+  return "Story";
+};
+
 
 const renderPosts = async function () {
   if (isLoading) return;
@@ -119,12 +70,28 @@ const renderPosts = async function () {
 
   const html = posts
     .map((post) => {
+      const type = getPostType(post);
+
       return `
-        <div class="post">
-          <h4>${post.by ?? "unknown"}</h4>
-          <a href="${post.url ?? "#"}" target="_blank">
-            ${post.title ?? "no title"}
-          </a>
+        <div class="post-card ${type.toLowerCase()}">
+          <div class="post-header">
+            <span class="badge ${type.toLowerCase()}">${type}</span>
+            <span class="author">by ${post.by ?? "unknown"}</span>
+          </div>
+
+          <h3 class="title">${post.title ?? "No title"}</h3>
+
+          ${
+            post.url
+              ? `<a class="link" href="${post.url}" target="_blank">Read more</a>`
+              : ""
+          }
+
+          <button class="comment-btn" data-id="${post.id}">
+            Load comments (${post.descendants ?? 0})
+          </button>
+
+          <div class="comments" id="comments-${post.id}"></div>
         </div>
       `;
     })
@@ -135,32 +102,267 @@ const renderPosts = async function () {
   isLoading = false;
 };
 
+const fetchComments = async function (kids = []) {
+  if (!kids.length) return [];
+
+  const comments = await Promise.all(
+    kids.map((id) =>
+      getJson(`${BASE_URL}/item/${id}.json`)
+    )
+  );
+
+  return comments
+    .filter((c) => c && !c.deleted && !c.dead)
+    .sort((a, b) => b.time - a.time);
+};
+
+
+const renderComments = function (comments, container) {
+  const build = function (items, level = 0) {
+    return items
+      .map((c) => {
+        if (!c) return "";
+
+        return `
+          <div class="comment" style="margin-left:${level * 15}px">
+            <div class="comment-meta">
+              <strong>${c.by ?? "unknown"}</strong>
+              <small>${new Date(c.time * 1000).toLocaleString()}</small>
+            </div>
+
+            <p class="comment-text">${c.text ?? ""}</p>
+
+            ${
+              c.kids
+                ? `<div class="child-comments" data-parent="${c.id}"></div>`
+                : ""
+            }
+          </div>
+        `;
+      })
+      .join("");
+  };
+
+  container.innerHTML = build(comments);
+
+
+  comments.forEach(async (c) => {
+    if (c.kids && c.kids.length) {
+      const childContainer = container.querySelector(
+        `[data-parent="${c.id}"]`
+      );
+
+      const children = await fetchComments(c.kids);
+
+      renderComments(children, childContainer);
+    }
+  });
+};
+
+
+document.addEventListener("click", async function (e) {
+  const btn = e.target.closest(".comment-btn");
+  if (!btn) return;
+
+  const postId = Number(btn.dataset.id);
+  const container = document.getElementById(`comments-${postId}`);
+
+  const post = cachedPosts.find((p) => p.id === postId);
+
+  if (!post || !post.kids) {
+    container.innerHTML = "<p>No comments</p>";
+    return;
+  }
+
+  if (container.dataset.open === "true") {
+    container.innerHTML = "";
+    container.dataset.open = "false";
+    return;
+  }
+
+  container.dataset.open = "true";
+  container.innerHTML = "<p>Loading comments...</p>";
+
+  const comments = await fetchComments(post.kids);
+  renderComments(comments, container);
+});
+
 
 const setupLazyLoading = function () {
   const observerTarget = document.querySelector(".observer");
 
   const observer = new IntersectionObserver(
     async (entries) => {
-      const entry = entries[0];
+    const entry = entries[0];
+      if (!entry.isIntersecting || isLoading) return; 
 
-      if (entry.isIntersecting && curr < allIds.length) {
-        await renderPosts();
+      if (curr >= allIds.length) {
+        observerTarget.textContent = "No more posts";
+        observer.unobserve(observerTarget);
+        return;
+      }else {
+          observerTarget.textContent = "Loading"
+      }
+
+      try {
+        const posts = await fetchPostsBatch();
+        appendMore(posts);
+      } catch (err) {
+        observerTarget.textContent = "Failed to load. Scroll to retry.";
       }
     },
-    {
-      root: null,
-      threshold: 0.1,
-    }
+    { threshold: 0.1 }
   );
-
   observer.observe(observerTarget);
 };
+
+
+const checkForNewPosts = async function () {
+  try {
+    const freshIds = await getJson(`${BASE_URL}/topstories.json`);
+
+    const newIds = freshIds.filter((id) => !allIds.includes(id));
+
+    if (newIds.length === 0) return;
+
+    newPostsBuffer = newIds;
+    showLiveBanner(newIds.length);
+  } catch (err) {
+    console.error("Live update failed", err);
+  }
+};
+
+
+const showLiveBanner = function (count) {
+  let banner = document.querySelector(".live-banner");
+
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.className = "live-banner";
+    document.body.prepend(banner);
+  }
+
+  banner.innerHTML = `
+    🔴 ${count} new post(s) available
+    <button id="load-new">Load</button>
+  `;
+};
+
+
+document.addEventListener("click", async function (e) {
+  if (e.target.id !== "load-new") return;
+
+  const newPosts = await Promise.all(
+    newPostsBuffer.map((id) =>
+      getJson(`${BASE_URL}/item/${id}.json`)
+    )
+  );
+
+  cachedPosts.unshift(...newPosts);
+
+  const container = document.querySelector(".data");
+
+  const html = newPosts
+    .map((post) => {
+      const type = getPostType(post);
+
+      return `
+        <div class="post-card ${type.toLowerCase()}">
+          <div class="post-header">
+            <span class="badge ${type.toLowerCase()}">${type}</span>
+            <span class="author">by ${post.by ?? "unknown"}</span>
+          </div>
+
+          <h3 class="title">${post.title ?? "No title"}</h3>
+
+          ${
+            post.url
+              ? `<a class="link" href="${post.url}" target="_blank">Read more</a>`
+              : ""
+          }
+
+          <button class="comment-btn" data-id="${post.id}">
+            Load comments (${post.descendants ?? 0})
+          </button>
+
+          <div class="comments" id="comments-${post.id}"></div>
+        </div>
+      `;
+    })
+    .join("");
+
+  container.insertAdjacentHTML("afterbegin", html);
+
+  newPostsBuffer = [];
+
+  const banner = document.querySelector(".live-banner");
+  if (banner) banner.remove();
+});
+
+
+
+const startLiveUpdates = function () {
+  liveInterval = setInterval(checkForNewPosts, 5000);
+};
+
+const appendMore = function(posts) {
+    const cont = document.querySelector(".data")
+    const postObj = {}
+    
+    
+    const html = posts.sort((a, b) => b.time - a.time).map((post) => {
+      postObj[post.id] = post
+      const type = getPostType(post);
+
+        return `
+        <div class="post-card ${type.toLowerCase()}">
+          <div class="post-header">
+            <span class="badge ${type.toLowerCase()}">${type}</span>
+            <span class="author">by ${post.by ?? "unknown"}</span>
+          </div>
+
+          <h3 class="title">${post.title ?? "No title"}</h3>
+
+          ${
+            post.url
+              ? `<a class="link" href="${post.url}" target="_blank">Read more</a>`
+              : ""
+          }
+
+          <button class="comment-btn" data-id="${post.id}">
+            Load comments (${post.descendants ?? 0})
+          </button>
+
+          <div class="comments" id="comments-${post.id}"></div>
+        </div>
+      `;
+    }).join("")
+
+    cont.insertAdjacentHTML("beforeend", html)
+}
+
+
+
+
+// const observer = new IntersectionObserver(async (entries) => {
+//     const entry = entries[0]
+
+//     if (entry.isIntersecting) {
+//         await loadMore()
+//     }
+// }, {
+//     threshold: 1.0
+// })
+
+// observer.observe(checkScroll)
+
 
 
 const init = async function () {
   await getIds();
   await renderPosts();
   setupLazyLoading();
+  startLiveUpdates();
 };
 
 init()
