@@ -12,9 +12,6 @@ let cache = []
 let newPostsBuffer = [];
 let liveInterval = null;
 
-/* 
-   LOAD IDS
-*/
 const loadIds = async function () {
   const ids = await getJson(`${BASE_URL}/topstories.json`);
   allIds = ids;
@@ -40,9 +37,6 @@ const itemFetch = async function (id) {
 }
 
 
-/* 
-   FETCH POSTS BATCH
-*/
 const fetchPostsBatch = async function () {
   const batch = allIds.slice(currentIndex, currentIndex + PAGE_SIZE);
   currentIndex += PAGE_SIZE;
@@ -58,18 +52,13 @@ const fetchPostsBatch = async function () {
   return posts.sort((a,b) => b.time - a.time)
 };
 
-/* 
-   POST TYPE
-*/
 const getPostType = function (post) {
   if (post.type === "job") return "Job";
   if (post.type === "poll") return "Poll";
   return "Story";
 };
 
-/* 
-   RENDER POSTS
-*/
+
 const renderPosts = async function () {
   if (isLoading) return;
   isLoading = true;
@@ -111,9 +100,8 @@ const renderPosts = async function () {
   isLoading = false;
 };
 
-/* 
-   FETCH COMMENTS
-*/
+/
+
 const fetchComments = async function (kids = []) {
   if (!kids.length) return [];
 
@@ -128,9 +116,7 @@ const fetchComments = async function (kids = []) {
     .sort((a, b) => b.time - a.time);
 };
 
-/* 
-   RENDER COMMENTS
-*/
+
 const renderComments = function (comments, container) {
   const build = function (items, level = 0) {
     return items
@@ -159,7 +145,7 @@ const renderComments = function (comments, container) {
 
   container.innerHTML = build(comments);
 
-  // load children recursively (lazy style)
+
   comments.forEach(async (c) => {
     if (c.kids && c.kids.length) {
       const childContainer = container.querySelector(
@@ -173,9 +159,7 @@ const renderComments = function (comments, container) {
   });
 };
 
-/* 
-   COMMENT CLICK HANDLER
-*/
+
 document.addEventListener("click", async function (e) {
   const btn = e.target.closest(".comment-btn");
   if (!btn) return;
@@ -203,9 +187,7 @@ document.addEventListener("click", async function (e) {
   renderComments(comments, container);
 });
 
-/* 
-   LAZY LOADING
-*/
+
 const setupLazyLoading = function () {
   const observerTarget = document.querySelector(".observer");
 
@@ -221,9 +203,7 @@ const setupLazyLoading = function () {
   observer.observe(observerTarget);
 };
 
-/* 
-   LIVE DATA CHECK
-*/
+
 const checkForNewPosts = async function () {
   try {
     const freshIds = await getJson(`${BASE_URL}/topstories.json`);
@@ -239,9 +219,7 @@ const checkForNewPosts = async function () {
   }
 };
 
-/* --------------------------
-   LIVE BANNER
-*/
+
 const showLiveBanner = function (count) {
   let banner = document.querySelector(".live-banner");
 
@@ -257,9 +235,7 @@ const showLiveBanner = function (count) {
   `;
 };
 
-/* 
-   LOAD NEW POSTS
-*/
+
 document.addEventListener("click", async function (e) {
   if (e.target.id !== "load-new") return;
 
@@ -310,16 +286,33 @@ document.addEventListener("click", async function (e) {
   if (banner) banner.remove();
 });
 
-/* 
-   LIVE POLLING START
-*/
+
+
 const startLiveUpdates = function () {
   liveInterval = setInterval(checkForNewPosts, 5000);
 };
 
-/* 
-   INIT
--*/
+
+
+const checkScroll = document.createElement("div")
+checkScroll.id = "checkScroll"
+
+document.querySelector(".data").after(checkScroll)
+
+
+const observer = new IntersectionObserver(async (entries) => {
+    const entry = entries[0]
+
+    if (entry.isIntersecting) {
+        await loadMore()
+    }
+}, {
+    threshold: 1.0
+})
+
+observer.observe(checkScroll)
+
+
 const init = async function () {
   await loadIds();
   await renderPosts();
