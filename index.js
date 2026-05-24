@@ -313,6 +313,20 @@ const observer = new IntersectionObserver(async (entries) => {
 observer.observe(checkScroll)
 
 
+const loadMore = async function () {
+    if (curr > allIds.length) {
+        checkScroll.textContent = "No more Posts"
+        observer.unobserve(checkScroll)
+        return
+    }
+
+    checkScroll.textContent = "Loading"
+    const posts = await fetch()
+    appendMore(posts)
+    checkScroll.textContent = ""
+}
+
+
 const init = async function () {
   await loadIds();
   await renderPosts();
