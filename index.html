@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Hacker News Reader</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+
+<body>
+
+  <!-- Filters -->
+  <div class="filters">
+    <button data-filter="all">All</button>
+    <button data-filter="story">Stories</button>
+    <button data-filter="job">Jobs</button>
+    <button data-filter="poll">Polls</button>
+  </div>
+
+  <!-- Feed -->
+  <main class="data"></main>
+
+  <!-- Lazy loader -->
+  <div class="observer"></div>
+
+  <script type="module" src="index.js"></script>
+</body>
+</html>

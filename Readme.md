@@ -47,15 +47,6 @@ To remain respectful of the Hacker News API constraints and avoid device throttl
 
 ---
 
-##  Tech Stack
-
-*   **Frontend Framework:** *[Insert framework here, e.g., React / Vue / Vanilla JS]*
-*   **Styling:** *[Insert styling here, e.g., TailwindCSS / CSS Modules]*
-*   **API Client:** Native Fetch API
-*   **State Management/Polling:** *[Insert method here, e.g., Context API / Custom Hooks]*
-
----
-
 ##  Getting Started
 
 ### Prerequisites
