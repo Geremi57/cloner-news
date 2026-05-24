@@ -359,7 +359,7 @@ const appendMore = function(posts) {
 
 
 const init = async function () {
-  await getIds();
+  await loadIds();
   await renderPosts();
   setupLazyLoading();
   startLiveUpdates();
