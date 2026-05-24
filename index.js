@@ -1,54 +1,8 @@
-import { getJson } from "./helper.js";
 import cacheManager from "./cacheManager.js";
 
-const BASE_URL = "https://hacker-news.firebaseio.com/v0";
-
-let allIds = [];
-let curr = 0;
-const PAGE_SIZE = 20;
-
-let isLoading = false;
 let cachedPosts = [];
-let cache = [];
 let newPostsBuffer = [];
 let liveInterval = null;
-
-const loadIds = async function () {
-  const ids = await getJson(`${BASE_URL}/topstories.json`);
-  allIds = ids;
-};
-
-const retryFetch = async function (url, retries = 3, delay = 500) {
-  for (let i = 0; i < retries; i++) {
-    try {
-      return await getJson(url);
-    } catch (err) {
-      if (i === retries - 1) throw err;
-      await new Promise((res) => setTimeout(res, delay * 2 ** i));
-    }
-  }
-};
-
-const itemFetch = async function (id) {
-  if (cache[id]) return cache[id];
-  const item = await retryFetch(
-    `https://hacker-news.firebaseio.com/v0/item/${id}.json`,
-  );
-
-  cache[id] = item;
-  return item;
-};
-
-const fetchPostsBatch = async function () {
-  const batch = allIds.slice(curr, curr + PAGE_SIZE);
-  curr += PAGE_SIZE;
-
-  const posts = await Promise.all(batch.map((id) => itemFetch(id)));
-
-  cachedPosts.push(...posts);
-
-  return posts.sort((a, b) => b.time - a.time);
-};
 
 const getPostType = function (post) {
   if (post.type === "job") return "Job";
@@ -57,10 +11,10 @@ const getPostType = function (post) {
 };
 
 const renderPosts = async function () {
-  if (isLoading) return;
-  isLoading = true;
+  if (cacheManager.isFetching()) return;
 
-  const posts = await fetchPostsBatch();
+  const posts = await cacheManager.fetchNextBatch();
+  cachedPosts.push(...posts);
   const container = document.querySelector(".data");
 
   const html = posts
@@ -93,21 +47,7 @@ const renderPosts = async function () {
     .join("");
 
   container.insertAdjacentHTML("beforeend", html);
-
-  isLoading = false;
 };
-
-async function fetchComments(kids = []) {
-  if (!kids.length) return [];
-
-  const comments = await Promise.all(
-    kids.map((id) => getJson(`${BASE_URL}/item/${id}.json`)),
-  );
-
-  return comments
-    .filter((c) => c && !c.deleted && !c.dead)
-    .sort((a, b) => b.time - a.time);
-}
 
 function renderComments(comments, container) {
   const build = function (items, level = 0) {
@@ -141,7 +81,7 @@ function renderComments(comments, container) {
     if (c.kids && c.kids.length) {
       const childContainer = container.querySelector(`[data-parent="${c.id}"]`);
 
-      const children = await fetchComments(c.kids);
+      const children = await cacheManager.getComments(c.kids);
 
       renderComments(children, childContainer);
     }
@@ -171,7 +111,7 @@ document.addEventListener("click", async function (e) {
   container.dataset.open = "true";
   container.innerHTML = "<p>Loading comments...</p>";
 
-  const comments = await fetchComments(post.kids);
+  const comments = await cacheManager.getComments(post.kids);
   renderComments(comments, container);
 });
 
@@ -181,9 +121,9 @@ function setupLazyLoading() {
   const observer = new IntersectionObserver(
     async (entries) => {
       const entry = entries[0];
-      if (!entry.isIntersecting || isLoading) return;
+      if (!entry.isIntersecting || cacheManager.isFetching()) return;
 
-      if (curr >= allIds.length) {
+      if (!cacheManager.hasMoreItems()) {
         observerTarget.textContent = "No more posts";
         observer.unobserve(observerTarget);
         return;
@@ -192,7 +132,8 @@ function setupLazyLoading() {
       }
 
       try {
-        const posts = await fetchPostsBatch();
+        const posts = await cacheManager.fetchNextBatch();
+        cachedPosts.push(...posts);
         appendMore(posts);
       } catch (err) {
         observerTarget.textContent = "Failed to load. Scroll to retry.";
@@ -205,9 +146,8 @@ function setupLazyLoading() {
 
 async function checkForNewPosts() {
   try {
-    const freshIds = await getJson(`${BASE_URL}/topstories.json`);
-
-    const newIds = freshIds.filter((id) => !allIds.includes(id));
+    const freshIds = await cacheManager.fetchFeedIds();
+    const newIds = cacheManager.findNewFeedIds(freshIds);
 
     if (newIds.length === 0) return;
 
@@ -237,7 +177,7 @@ document.addEventListener("click", async function (e) {
   if (e.target.id !== "load-new") return;
 
   const newPosts = await Promise.all(
-    newPostsBuffer.map((id) => getJson(`${BASE_URL}/item/${id}.json`)),
+    newPostsBuffer.map((id) => cacheManager.getItem(id)),
   );
 
   cachedPosts.unshift(...newPosts);
@@ -324,7 +264,7 @@ function appendMore(posts) {
 }
 
 const init = async function () {
-  await getIds();
+  await cacheManager.setFeed("topstories");
   await renderPosts();
   setupLazyLoading();
   startLiveUpdates();
