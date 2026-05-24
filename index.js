@@ -8,7 +8,10 @@ const cache = {}
 let isLoading = false
 
 
-const getIds = async function(){  const batch = allIds.slice(curr, curr + range);
+const BASE_URL = "https://hacker-news.firebaseio.com/v0";
+
+const getIds = async function(){  
+    const batch = allIds.slice(curr, curr + range);
 
    allIds = await getJson(`https://hacker-news.firebaseio.com/v0/topstories.json`)
 }
@@ -91,26 +94,12 @@ const fetchAll = async function(){
 //       return { ...post, kids: comments }; 
 //     })
 //   );
-const BASE_URL = "https://hacker-news.firebaseio.com/v0";
+}
 
-let allIds = [];
-let currentIndex = 0;
-const PAGE_SIZE = 20;
-let isLoading = false;
 
-/**
- * Load all story IDs once
- */
-const loadIds = async function () {
-  allIds = await getJson(`${BASE_URL}/topstories.json`);
-};
-
-/**
- * Fetch next batch of posts
- */
 const fetchPostsBatch = async function () {
-  const batch = allIds.slice(currentIndex, currentIndex + PAGE_SIZE);
-  currentIndex += PAGE_SIZE;
+  const batch = allIds.slice(curr, curr + range);
+  curr += range;
 
   const posts = await Promise.all(
     batch.map((id) =>
@@ -121,9 +110,6 @@ const fetchPostsBatch = async function () {
   return posts;
 };
 
-/**
- * Render posts into DOM
- */
 const renderPosts = async function () {
   if (isLoading) return;
   isLoading = true;
@@ -149,9 +135,7 @@ const renderPosts = async function () {
   isLoading = false;
 };
 
-/**
- * Setup infinite scroll using IntersectionObserver
- */
+
 const setupLazyLoading = function () {
   const observerTarget = document.querySelector(".observer");
 
@@ -159,7 +143,7 @@ const setupLazyLoading = function () {
     async (entries) => {
       const entry = entries[0];
 
-      if (entry.isIntersecting && currentIndex < allIds.length) {
+      if (entry.isIntersecting && curr < allIds.length) {
         await renderPosts();
       }
     },
@@ -172,13 +156,11 @@ const setupLazyLoading = function () {
   observer.observe(observerTarget);
 };
 
-/**
- * Init app
- */
+
 const init = async function () {
-  await loadIds();
+  await getIds();
   await renderPosts();
   setupLazyLoading();
 };
 
-init();
+init()
