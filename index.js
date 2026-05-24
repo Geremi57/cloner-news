@@ -33,6 +33,12 @@ const fetchPostsBatch = async function () {
 /**
  * Render posts into DOM
  */
+const getPostType = function (post) {
+  if (post.type === "job") return "Job";
+  if (post.type === "poll") return "Poll";
+  return "Story";
+};
+
 const renderPosts = async function () {
   if (isLoading) return;
   isLoading = true;
@@ -42,12 +48,30 @@ const renderPosts = async function () {
 
   const html = posts
     .map((post) => {
+      const type = getPostType(post);
+
       return `
-        <div class="post">
-          <h4>${post.by ?? "unknown"}</h4>
-          <a href="${post.url ?? "#"}" target="_blank">
-            ${post.title ?? "no title"}
-          </a>
+        <div class="post-card ${type.toLowerCase()}">
+          <div class="post-header">
+            <span class="badge ${type.toLowerCase()}">${type}</span>
+            <span class="author">by ${post.by ?? "unknown"}</span>
+          </div>
+
+          <h3 class="title">
+            ${post.title ?? "No title"}
+          </h3>
+
+          ${
+            post.url
+              ? `<a class="link" href="${post.url}" target="_blank">
+                  Read more
+                </a>`
+              : ""
+          }
+
+          <div class="meta">
+            <small>${new Date(post.time * 1000).toLocaleString()}</small>
+          </div>
         </div>
       `;
     })
@@ -57,7 +81,6 @@ const renderPosts = async function () {
 
   isLoading = false;
 };
-
 /**
  * Setup infinite scroll using IntersectionObserver
  */
