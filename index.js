@@ -5,18 +5,20 @@ const BASE_URL = "https://hacker-news.firebaseio.com/v0";
 let allIds = [];
 let currentIndex = 0;
 const PAGE_SIZE = 20;
-let isLoading = false;
 
-/**
- * Load all story IDs once
- */
+let isLoading = false;
+let cachedPosts = [];
+
+/* 
+   LOAD IDS
+*/
 const loadIds = async function () {
   allIds = await getJson(`${BASE_URL}/topstories.json`);
 };
 
-/**
- * Fetch next batch of posts
- */
+/* 
+   FETCH POSTS BATCH
+*/
 const fetchPostsBatch = async function () {
   const batch = allIds.slice(currentIndex, currentIndex + PAGE_SIZE);
   currentIndex += PAGE_SIZE;
@@ -27,18 +29,23 @@ const fetchPostsBatch = async function () {
     )
   );
 
+  cachedPosts.push(...posts);
+
   return posts;
 };
 
-/**
- * Render posts into DOM
- */
+/* 
+   POST TYPE
+*/
 const getPostType = function (post) {
   if (post.type === "job") return "Job";
   if (post.type === "poll") return "Poll";
   return "Story";
 };
 
+/* 
+   RENDER POSTS
+*/
 const renderPosts = async function () {
   if (isLoading) return;
   isLoading = true;
@@ -57,21 +64,19 @@ const renderPosts = async function () {
             <span class="author">by ${post.by ?? "unknown"}</span>
           </div>
 
-          <h3 class="title">
-            ${post.title ?? "No title"}
-          </h3>
+          <h3 class="title">${post.title ?? "No title"}</h3>
 
           ${
             post.url
-              ? `<a class="link" href="${post.url}" target="_blank">
-                  Read more
-                </a>`
+              ? `<a class="link" href="${post.url}" target="_blank">Read more</a>`
               : ""
           }
 
-          <div class="meta">
-            <small>${new Date(post.time * 1000).toLocaleString()}</small>
-          </div>
+          <button class="comment-btn" data-id="${post.id}">
+            Load comments (${post.descendants ?? 0})
+          </button>
+
+          <div class="comments" id="comments-${post.id}"></div>
         </div>
       `;
     })
@@ -81,9 +86,81 @@ const renderPosts = async function () {
 
   isLoading = false;
 };
-/**
- * Setup infinite scroll using IntersectionObserver
- */
+
+/* 
+   FETCH COMMENTS
+*/
+const fetchComments = async function (kids = []) {
+  if (!kids.length) return [];
+
+  const comments = await Promise.all(
+    kids.map((id) =>
+      getJson(`${BASE_URL}/item/${id}.json`)
+    )
+  );
+
+  return comments
+    .filter((c) => c && !c.deleted && !c.dead)
+    .sort((a, b) => b.time - a.time);
+};
+
+/* 
+   RENDER COMMENTS
+*/
+const renderComments = function (comments, container) {
+  const html = comments
+    .map((c) => {
+      return `
+        <div class="comment">
+          <div class="comment-meta">
+            <strong>${c.by ?? "unknown"}</strong>
+            <small>${new Date(c.time * 1000).toLocaleString()}</small>
+          </div>
+
+          <p class="comment-text">
+            ${c.text ?? ""}
+          </p>
+        </div>
+      `;
+    })
+    .join("");
+
+  container.innerHTML = html;
+};
+
+/* 
+   COMMENT CLICK HANDLER
+*/
+document.addEventListener("click", async function (e) {
+  const btn = e.target.closest(".comment-btn");
+  if (!btn) return;
+
+  const postId = Number(btn.dataset.id);
+  const container = document.getElementById(`comments-${postId}`);
+
+  const post = cachedPosts.find((p) => p.id === postId);
+
+  if (!post || !post.kids) {
+    container.innerHTML = "<p>No comments</p>";
+    return;
+  }
+
+  if (container.dataset.open === "true") {
+    container.innerHTML = "";
+    container.dataset.open = "false";
+    return;
+  }
+
+  container.dataset.open = "true";
+  container.innerHTML = "<p>Loading comments...</p>";
+
+  const comments = await fetchComments(post.kids);
+
+  renderComments(comments, container);
+});
+
+/*
+   LAZY LOADING*/
 const setupLazyLoading = function () {
   const observerTarget = document.querySelector(".observer");
 
@@ -95,18 +172,13 @@ const setupLazyLoading = function () {
         await renderPosts();
       }
     },
-    {
-      root: null,
-      threshold: 0.1,
-    }
+    { threshold: 0.1 }
   );
 
   observer.observe(observerTarget);
 };
 
-/**
- * Init app
- */
+/* INIT*/
 const init = async function () {
   await loadIds();
   await renderPosts();

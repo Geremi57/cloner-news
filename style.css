@@ -17,41 +17,27 @@ body {
   margin-bottom: 12px;
   border-radius: 10px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-  transition: transform 0.1s ease;
-}
-
-.post-card:hover {
-  transform: scale(1.01);
 }
 
 .post-header {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  margin-bottom: 8px;
   color: #666;
 }
 
 .title {
   font-size: 18px;
-  margin: 8px 0;
+  margin: 10px 0;
 }
 
 .link {
-  display: inline-block;
-  margin-top: 6px;
   color: #1a73e8;
   text-decoration: none;
 }
 
 .link:hover {
   text-decoration: underline;
-}
-
-.meta {
-  margin-top: 10px;
-  font-size: 11px;
-  color: #888;
 }
 
 /* BADGES */
@@ -62,17 +48,39 @@ body {
   font-weight: bold;
 }
 
-.badge.story {
-  background: #e3f2fd;
-  color: #1565c0;
+.badge.story { background: #e3f2fd; color: #1565c0; }
+.badge.job { background: #e8f5e9; color: #2e7d32; }
+.badge.poll { background: #fff3e0; color: #ef6c00; }
+
+/* COMMENTS */
+.comment-btn {
+  margin-top: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
 }
 
-.badge.job {
-  background: #e8f5e9;
-  color: #2e7d32;
+.comments {
+  margin-top: 10px;
+  padding-left: 10px;
+  border-left: 2px solid #eee;
 }
 
-.badge.poll {
-  background: #fff3e0;
-  color: #ef6c00;
+.comment {
+  background: #fafafa;
+  padding: 10px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+}
+
+.comment-meta {
+  font-size: 11px;
+  color: #666;
+  display: flex;
+  justify-content: space-between;
+}
+
+.comment-text {
+  font-size: 13px;
+  margin-top: 5px;
 }
