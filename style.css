@@ -1,110 +1,55 @@
 body {
-  font-family: Arial, sans-serif;
+  font-family: Arial;
   margin: 0;
-  background: #f6f7fb;
-  color: #111;
+  background: #f5f5f5;
+}
+
+.filters {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 10px;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
 }
 
 .data {
   max-width: 800px;
-  margin: 0 auto;
+  margin: auto;
   padding: 20px;
 }
 
 .post-card {
   background: white;
-  padding: 16px;
-  margin-bottom: 12px;
+  padding: 15px;
+  margin-bottom: 10px;
   border-radius: 10px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
 }
 
-.post-header {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: #666;
-}
-
-.title {
-  font-size: 18px;
-  margin: 10px 0;
-}
-
-.link {
-  color: #1a73e8;
-  text-decoration: none;
-}
-
-.link:hover {
-  text-decoration: underline;
-}
-
-/* BADGES */
 .badge {
-  padding: 3px 8px;
-  border-radius: 12px;
   font-size: 11px;
-  font-weight: bold;
+  padding: 3px 8px;
+  border-radius: 10px;
 }
 
-.badge.story { background: #e3f2fd; color: #1565c0; }
-.badge.job { background: #e8f5e9; color: #2e7d32; }
-.badge.poll { background: #fff3e0; color: #ef6c00; }
-
-/* COMMENTS */
-.comment-btn {
-  margin-top: 10px;
-  padding: 6px 10px;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.comments {
-  margin-top: 10px;
-  padding-left: 10px;
-  border-left: 2px solid #eee;
-}
+.story { background: #e3f2fd; }
+.job { background: #e8f5e9; }
+.poll { background: #fff3e0; }
 
 .comment {
   background: #fafafa;
-  padding: 10px;
-  margin-bottom: 8px;
-  border-radius: 6px;
-}
-
-.comment-meta {
-  font-size: 11px;
-  color: #666;
-  display: flex;
-  justify-content: space-between;
-}
-
-.comment-text {
-  font-size: 13px;
   margin-top: 5px;
+  padding: 8px;
 }
+
 .live-banner {
   position: fixed;
   top: 10px;
   left: 50%;
   transform: translateX(-50%);
-  background: #111;
+  background: black;
   color: white;
-  padding: 10px 15px;
+  padding: 10px;
   border-radius: 20px;
-  font-size: 13px;
-  z-index: 999;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.live-banner button {
-  background: #1a73e8;
-  border: none;
-  color: white;
-  padding: 5px 10px;
-  border-radius: 12px;
-  cursor: pointer;
 }

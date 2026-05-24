@@ -112,21 +112,45 @@ const fetchComments = async function (kids = []) {
    RENDER COMMENTS
 */
 const renderComments = function (comments, container) {
-  const html = comments
-    .map((c) => {
-      return `
-        <div class="comment">
-          <div class="comment-meta">
-            <strong>${c.by ?? "unknown"}</strong>
-            <small>${new Date(c.time * 1000).toLocaleString()}</small>
-          </div>
-          <p class="comment-text">${c.text ?? ""}</p>
-        </div>
-      `;
-    })
-    .join("");
+  const build = function (items, level = 0) {
+    return items
+      .map((c) => {
+        if (!c) return "";
 
-  container.innerHTML = html;
+        return `
+          <div class="comment" style="margin-left:${level * 15}px">
+            <div class="comment-meta">
+              <strong>${c.by ?? "unknown"}</strong>
+              <small>${new Date(c.time * 1000).toLocaleString()}</small>
+            </div>
+
+            <p class="comment-text">${c.text ?? ""}</p>
+
+            ${
+              c.kids
+                ? `<div class="child-comments" data-parent="${c.id}"></div>`
+                : ""
+            }
+          </div>
+        `;
+      })
+      .join("");
+  };
+
+  container.innerHTML = build(comments);
+
+  // load children recursively (lazy style)
+  comments.forEach(async (c) => {
+    if (c.kids && c.kids.length) {
+      const childContainer = container.querySelector(
+        `[data-parent="${c.id}"]`
+      );
+
+      const children = await fetchComments(c.kids);
+
+      renderComments(children, childContainer);
+    }
+  });
 };
 
 /* 
