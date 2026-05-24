@@ -1,0 +1,136 @@
+"use strict";
+
+/**
+ * @typedef {Object} HNItem
+ * 
+ * @property {number} id - The item's unique ID.
+ * @property {boolean} [deleted] - True if the item is deleted.
+ * @property {"job"|"story"|"comment"|"poll"|"pollopt"} type - The type of item.
+ * @property {string} by - The username of the item's author.
+ * @property {number} time - Creation date of the item, in Unix Time.
+ * @property {string} [text] - The comment, story or poll text. HTML.
+ * @property {boolean} [dead] - True if the item is dead.
+ * @property {number} [parent] - The comment's parent: either another comment or the relevant story.
+ * @property {number} [poll] - The pollopt's associated poll.
+ * @property {number[]} [kids] - The ids of the item's comments, in ranked display order.
+ * @property {string} [url] - The URL of the story.
+ * @property {number} [score] - The story's score, or the votes for a pollopt.
+ * @property {string} [title] - The title of the story, poll or job.
+ * @property {number[]} [parts] - A list of related pollopts, in display order.
+ * @property {number} [descendants] - In the case of stories or polls, the total comment count.
+ */
+
+class HackerNewsCacheManager {
+  static #instance = null;
+  
+  /** @type {Map<number, HNItem>} Replaces 'cache' object */
+  #memoryCache = new Map();
+  
+  /** @type {number[]} Replaces 'allIds' */
+  #currentFeedIds = [];
+  
+  /** @type {number} Replaces 'curr' */
+  #currentIndex = 0;
+  
+  /** @type {number} Replaces 'range' */
+  #limit = 10;
+  
+  /** @type {boolean} Replaces 'isLoading' lock */
+  #isFetching = false;
+
+  constructor() {
+    if (HackerNewsCacheManager.#instance) {
+      throw new Error("Use HackerNewsCacheManager.getInstance() to access this class.");
+    }
+  }
+
+  static getInstance() {
+    // TODO: Implement Singleton instantiation logic
+  }
+
+  init() {
+    // TODO: Implement initialization logic (load sessionStorage to memory)
+  }
+
+  // --- Private Utility Methods ---
+
+  /**
+   * Internal wrapper for fetch requests (replaces helper.js getJson).
+   * @param {string} url 
+   * @returns {Promise<any>}
+   */
+  async #getJson(url) {
+    // TODO: Implement fetch and parse logic
+  }
+
+  /**
+   * Internal retry logic for resilient fetching (replaces retryFetch).
+   * @param {string} url 
+   * @param {number} [retries=3] 
+   * @param {number} [delay=500] 
+   * @returns {Promise<any>}
+   */
+  async #retryFetch(url, retries = 3, delay = 500) {
+    // TODO: Implement retry with exponential backoff
+  }
+
+  // --- Public Data Methods ---
+
+  /**
+   * Initializes a feed (e.g., topstories) and resets pagination state.
+   * Replaces `getIds()` but makes it dynamic for different feeds.
+   * @param {"topstories"|"newstories"|"jobstories"} feedType 
+   * @returns {Promise<void>}
+   */
+  async setFeed(feedType) {
+    // TODO: Fetch array of IDs, store in #currentFeedIds, reset #currentIndex to 0
+  }
+
+  /**
+   * Fetches an individual item using caching and retries.
+   * Replaces `itemFetch(id)`.
+   * @param {number} id 
+   * @returns {Promise<HNItem>}
+   */
+  async getItem(id) {
+    // TODO: Check Memory -> Check SessionStorage -> #retryFetch -> Save to Caches
+  }
+
+  /**
+   * Slices the next batch of IDs and fetches their data. 
+   * Replaces `fetch()` logic.
+   * @returns {Promise<HNItem[]>} An array of sorted items for the next page.
+   */
+  async fetchNextBatch() {
+    // TODO: 
+    // 1. Check if #isFetching is true to prevent duplicate calls.
+    // 2. Slice #currentFeedIds using #currentIndex and #limit.
+    // 3. Map slice to this.getItem(id) using Promise.all.
+    // 4. Increment #currentIndex.
+    // 5. Return sorted items.
+  }
+
+  /**
+   * Fetches valid comments for a given array of comment IDs.
+   * Replaces `fetchComments(ids)`.
+   * @param {number[]} ids - The 'kids' array from a parent item.
+   * @returns {Promise<HNItem[]>} An array of valid, sorted comments.
+   */
+  async getComments(ids) {
+    // TODO: Promise.all map to this.getItem(), filter out dead/deleted, sort by time.
+  }
+
+  /**
+   * Checks if there are more items to load in the current feed.
+   * Useful for the UI IntersectionObserver logic.
+   * @returns {boolean}
+   */
+  hasMoreItems() {
+    // TODO: Return true if #currentIndex < #currentFeedIds.length
+  }
+}
+
+const cacheManager = HackerNewsCacheManager.getInstance();
+cacheManager.init(); 
+
+export default cacheManager;
