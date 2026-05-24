@@ -1,108 +1,87 @@
 import { getJson } from "./helper.js";
 
+const BASE_URL = "https://hacker-news.firebaseio.com/v0";
 
-let allIds = []
-let curr = 0
-const range = 20
+let allIds = [];
+let currentIndex = 0;
+const PAGE_SIZE = 20;
 
-const getIds = async function(){  const batch = allIds.slice(curr, curr + range);
+/**
+ * Load initial list of story IDs
+ */
+const loadIds = async function () {
+  allIds = await getJson(`${BASE_URL}/topstories.json`);
+};
 
-   allIds = await getJson(`https://hacker-news.firebaseio.com/v0/topstories.json`)
-}
+/**
+ * Fetch a batch of posts using pagination
+ */
+const fetchPostsBatch = async function () {
+  const batch = allIds.slice(currentIndex, currentIndex + PAGE_SIZE);
+  currentIndex += PAGE_SIZE;
 
-
-
-const fetch = async function(){
-//    let  data = await getJson(`https://hacker-news.firebaseio.com/v0/topstories.json`)
-
-//    const arr = data.map((el => {
-
-//     let dt = fetch(`https://hacker-news.firebaseio.com/v0/item/${el}.json?print=pretty
-//    `).then(response => {
-//     if (!response.ok) {
-//       throw new Error('Network response was not ok');
-//     }
-//     return response.json(); 
-//   })
-//   .then(data => {
-//     console.log(data); 
-//   })
-//   .catch(error => {
-//     console.error('There was a problem:', error);
-//    } )
-
-//     return dt
-//     }))
-
-// //    const actData = arr.map(())
-//     console.log(arr)
-
- const batch = allIds.slice(curr, curr + range);
-  curr += range;
-
-  const items = await Promise.all(
-    batch.map((id => {
-     return getJson(`https://hacker-news.firebaseio.com/v0/item/${id}.json`)
-      
-}))
+  const posts = await Promise.all(
+    batch.map((id) =>
+      getJson(`${BASE_URL}/item/${id}.json`)
+    )
   );
 
-  return items;
+  return posts;
+};
 
-}
+/**
+ * Fetch comments for a post (kept for later use)
+ */
+const fetchComments = async function (kids = []) {
+  if (!kids.length) return [];
 
-const fetchComments = async function(ids){
-    if (!ids || ids.length === 0) return [];
-
-    const comments = await Promise.all(
-    ids.map(id =>
-      getJson(`https://hacker-news.firebaseio.com/v0/item/${id}.json`)
+  const comments = await Promise.all(
+    kids.map((id) =>
+      getJson(`${BASE_URL}/item/${id}.json`)
     )
   );
 
   return comments
-    .filter(c => c && !c.deleted && !c.dead)
+    .filter((c) => c && !c.deleted && !c.dead)
     .sort((a, b) => b.time - a.time);
-}
+};
 
-const fetchAll = async function(){
-    const posts = await fetch(); 
+/**
+ * Get posts only (no merging yet)
+ */
+const getPosts = async function () {
+  return await fetchPostsBatch();
+};
 
-//   const merged = await Promise.all(
-//     posts.map(async (post) => {
-//       const comments = await fetchComments(post.kids);
-//       return { ...post, kids: comments }; 
-//     })
-//   );
+/**
+ * Render posts to DOM
+ */
+const renderPosts = async function () {
+  const posts = await getPosts();
 
-  return posts;
-}
+  const container = document.querySelector(".data");
 
-
-const renderData = async function(){
-    const all = await fetchAll()
-    const onPage = document.querySelector(".data")
-    const data = all.map((el => {
-        return `
-        <div>
-            <h4>${el.by}</h4>
-            <a target="new" href=${el.url}>${el.url}</a>
+  const html = posts
+    .map((post) => {
+      return `
+        <div class="post">
+          <h4>${post.by ?? "unknown"}</h4>
+          <a href="${post.url ?? "#"}" target="_blank">
+            ${post.title ?? "no title"}
+          </a>
         </div>
-        `
-    }))
+      `;
+    })
+    .join("");
 
-    onPage.innerHTML = data
-}
-
-await getIds();
-
-await fetchAll()
-
-const res = await fetchAll()
-
-console.log(res)
+  container.innerHTML = html;
+};
 
 
-renderData()
-// console.log(await fetch())
-fetch()
+// INIT FLOW (single source)
+const init = async function () {
+  await loadIds();
+  await renderPosts();
+};
+
+init();
