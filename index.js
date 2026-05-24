@@ -5,16 +5,17 @@ const BASE_URL = "https://hacker-news.firebaseio.com/v0";
 let allIds = [];
 let currentIndex = 0;
 const PAGE_SIZE = 20;
+let isLoading = false;
 
 /**
- * Load initial list of story IDs
+ * Load all story IDs once
  */
 const loadIds = async function () {
   allIds = await getJson(`${BASE_URL}/topstories.json`);
 };
 
 /**
- * Fetch a batch of posts using pagination
+ * Fetch next batch of posts
  */
 const fetchPostsBatch = async function () {
   const batch = allIds.slice(currentIndex, currentIndex + PAGE_SIZE);
@@ -30,35 +31,13 @@ const fetchPostsBatch = async function () {
 };
 
 /**
- * Fetch comments for a post (kept for later use)
- */
-const fetchComments = async function (kids = []) {
-  if (!kids.length) return [];
-
-  const comments = await Promise.all(
-    kids.map((id) =>
-      getJson(`${BASE_URL}/item/${id}.json`)
-    )
-  );
-
-  return comments
-    .filter((c) => c && !c.deleted && !c.dead)
-    .sort((a, b) => b.time - a.time);
-};
-
-/**
- * Get posts only (no merging yet)
- */
-const getPosts = async function () {
-  return await fetchPostsBatch();
-};
-
-/**
- * Render posts to DOM
+ * Render posts into DOM
  */
 const renderPosts = async function () {
-  const posts = await getPosts();
+  if (isLoading) return;
+  isLoading = true;
 
+  const posts = await fetchPostsBatch();
   const container = document.querySelector(".data");
 
   const html = posts
@@ -74,14 +53,41 @@ const renderPosts = async function () {
     })
     .join("");
 
-  container.innerHTML = html;
+  container.insertAdjacentHTML("beforeend", html);
+
+  isLoading = false;
 };
 
+/**
+ * Setup infinite scroll using IntersectionObserver
+ */
+const setupLazyLoading = function () {
+  const observerTarget = document.querySelector(".observer");
 
-// INIT FLOW (single source)
+  const observer = new IntersectionObserver(
+    async (entries) => {
+      const entry = entries[0];
+
+      if (entry.isIntersecting && currentIndex < allIds.length) {
+        await renderPosts();
+      }
+    },
+    {
+      root: null,
+      threshold: 0.1,
+    }
+  );
+
+  observer.observe(observerTarget);
+};
+
+/**
+ * Init app
+ */
 const init = async function () {
   await loadIds();
   await renderPosts();
+  setupLazyLoading();
 };
 
 init();
