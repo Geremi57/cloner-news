@@ -68,16 +68,31 @@ const fetchComments = async function(ids){
 const fetchAll = async function(){
     const posts = await fetch(); 
 
-  const merged = await Promise.all(
-    posts.map(async (post) => {
-      const comments = await fetchComments(post.kids);
-      return { ...post, kids: comments }; 
-    })
-  );
+//   const merged = await Promise.all(
+//     posts.map(async (post) => {
+//       const comments = await fetchComments(post.kids);
+//       return { ...post, kids: comments }; 
+//     })
+//   );
 
-  return merged;
+  return posts;
 }
 
+
+const renderData = async function(){
+    const all = await fetchAll()
+    const onPage = document.querySelector(".data")
+    const data = all.map((el => {
+        return `
+        <div>
+            <h4>${el.by}</h4>
+            <a target="new" href=${el.url}>${el.url}</a>
+        </div>
+        `
+    }))
+
+    onPage.innerHTML = data
+}
 
 await getIds();
 
@@ -88,5 +103,6 @@ const res = await fetchAll()
 console.log(res)
 
 
+renderData()
 // console.log(await fetch())
 fetch()
