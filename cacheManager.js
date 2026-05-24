@@ -121,7 +121,10 @@ class HackerNewsCacheManager {
    * @returns {Promise<void>}
    */
   async setFeed(feedType) {
-    // TODO: Fetch array of IDs, store in #currentFeedIds, reset #currentIndex to 0
+    this.#currentFeedIds = await this.#getJson(
+      `${HackerNewsCacheManager.#BASE_URL}/${feedType}.json`,
+    );
+    this.#currentIndex = 0;
   }
 
   /**
@@ -168,12 +171,21 @@ class HackerNewsCacheManager {
    * @returns {Promise<HNItem[]>} An array of sorted items for the next page.
    */
   async fetchNextBatch() {
-    // TODO:
-    // 1. Check if #isFetching is true to prevent duplicate calls.
-    // 2. Slice #currentFeedIds using #currentIndex and #limit.
-    // 3. Map slice to this.getItem(id) using Promise.all.
-    // 4. Increment #currentIndex.
-    // 5. Return sorted items.
+    if (this.#isFetching) return [];
+
+    this.#isFetching = true;
+    try {
+      const batch = this.#currentFeedIds.slice(
+        this.#currentIndex,
+        this.#currentIndex + this.#limit,
+      );
+      this.#currentIndex += this.#limit;
+
+      const items = await Promise.all(batch.map((id) => this.getItem(id)));
+      return items.sort((a, b) => b.time - a.time);
+    } finally {
+      this.#isFetching = false;
+    }
   }
 
   /**
@@ -183,7 +195,41 @@ class HackerNewsCacheManager {
    * @returns {Promise<HNItem[]>} An array of valid, sorted comments.
    */
   async getComments(ids) {
-    // TODO: Promise.all map to this.getItem(), filter out dead/deleted, sort by time.
+    if (!ids || ids.length === 0) return [];
+
+    const comments = await Promise.all(ids.map((id) => this.getItem(id)));
+
+    return comments
+      .filter((c) => c && !c.deleted && !c.dead)
+      .sort((a, b) => b.time - a.time);
+  }
+
+  /**
+   * Whether a batch fetch is currently in progress.
+   * @returns {boolean}
+   */
+  isFetching() {
+    return this.#isFetching;
+  }
+
+  /**
+   * Fetches the latest feed ID list without altering pagination state.
+   * @param {"topstories"|"newstories"|"jobstories"} [feedType="topstories"]
+   * @returns {Promise<number[]>}
+   */
+  async fetchFeedIds(feedType = "topstories") {
+    return this.#getJson(
+      `${HackerNewsCacheManager.#BASE_URL}/${feedType}.json`,
+    );
+  }
+
+  /**
+   * IDs not yet present in the loaded feed.
+   * @param {number[]} freshIds
+   * @returns {number[]}
+   */
+  findNewFeedIds(freshIds) {
+    return freshIds.filter((id) => !this.#currentFeedIds.includes(id));
   }
 
   /**
