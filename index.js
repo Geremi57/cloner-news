@@ -8,7 +8,7 @@ const PAGE_SIZE = 20;
 
 let isLoading = false;
 let cachedPosts = [];
-
+let cache = []
 let newPostsBuffer = [];
 let liveInterval = null;
 
@@ -20,6 +20,26 @@ const loadIds = async function () {
   allIds = ids;
 };
 
+const retryFetch = async function (url, retries = 3, delay = 500) {
+    for (let i = 0; i < retries; i++) {
+        try {
+            return await getJson(url)
+        }catch (err){
+            if (i === retries - 1) throw err
+            await new Promise((res) => setTimeout(res, delay * 2 ** i))
+        }
+    }
+}
+
+const itemFetch = async function (id) {
+    if (cache[id]) return cache[id]
+    const item = await retryFetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`)
+
+    cache[id] = item
+    return item
+}
+
+
 /* 
    FETCH POSTS BATCH
 */
@@ -29,13 +49,13 @@ const fetchPostsBatch = async function () {
 
   const posts = await Promise.all(
     batch.map((id) =>
-      getJson(`${BASE_URL}/item/${id}.json`)
+      itemFetch(id)
     )
   );
 
   cachedPosts.push(...posts);
 
-  return posts;
+  return posts.sort((a,b) => b.time - a.time)
 };
 
 /* 
