@@ -21,7 +21,7 @@ function ensureLiveBanner() {
   banner.innerHTML = `
     <span class="live-banner-label"></span>
     <div class="live-banner-actions">
-      <button type="button" class="live-banner-scroll">🢁 scroll to top</button>
+      <button type="button" class="live-banner-scroll">🢁 load new posts</button>
       <button type="button" class="live-banner-snooze" title="Snooze for 10 minutes">💤</button>
     </div>
   `;
@@ -102,12 +102,16 @@ export function createLiveBannerController({
     );
     const sorted = newPosts.sort((a, b) => b.time - a.time);
 
+    const scrollY = window.scrollY;
+    const scrollHeightBefore = document.documentElement.scrollHeight;
+
     await onNewPostsLoaded(sorted, ids);
 
+    const heightAdded =
+      document.documentElement.scrollHeight - scrollHeightBefore;
+    window.scrollTo(0, scrollY + heightAdded);
+
     newPostsBuffer = [];
-    setTimeout(() => {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }, 10);
   }
 
   function stop() {

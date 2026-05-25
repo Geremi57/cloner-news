@@ -30,7 +30,7 @@ class HackerNewsCacheManager {
   /** @type {number[]} */
   #currentFeedIds = [];
   /** @type {"topstories"|"newstories"|"jobstories"} */
-  #currentFeedType = "topstories";
+  #currentFeedType = "newstories";
   /** @type {number} */
   #currentIndex = 0;
   /** @type {number} */
