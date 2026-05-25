@@ -239,7 +239,62 @@ class HackerNewsCacheManager {
   }
 
   /**
-   * IDs in the fresh feed that rank above the anchor (newer than the top loaded item).
+   * Sets feed by filter type, handles poll scanning internally
+   * @param {"all"|"story"|"job"|"poll"} filterType
+   */
+  async setFeedByFilter(filterType) {
+    const feedMap = {
+      all: "topstories",
+      story: "topstories",
+      job: "jobstories",
+      poll: "topstories", // polls are mixed in here
+    };
+
+    const feed = feedMap[filterType] ?? "topstories";
+
+    if (filterType === "poll") {
+      // Merge top + new for better poll coverage
+      const [top, fresh] = await Promise.all([
+        this.#getJson(`${HackerNewsCacheManager.#BASE_URL}/topstories.json`),
+        this.#getJson(`${HackerNewsCacheManager.#BASE_URL}/newstories.json`),
+      ]);
+      this.#currentFeedIds = [...new Set([...top, ...fresh])];
+    } else {
+      this.#currentFeedIds = await this.#getJson(
+        `${HackerNewsCacheManager.#BASE_URL}/${feed}.json`,
+      );
+    }
+
+    this.#currentIndex = 0;
+  }
+
+  /**
+   * Scans batches until it finds polls or exhausts all IDs
+   * @returns {Promise<HNItem[]>}
+   */
+  async fetchPollBatch() {
+    const SCAN_SIZE = 60;
+    const found = [];
+
+    while (
+      found.length < 5 &&
+      this.#currentIndex < this.#currentFeedIds.length
+    ) {
+      const batch = this.#currentFeedIds.slice(
+        this.#currentIndex,
+        this.#currentIndex + SCAN_SIZE,
+      );
+      this.#currentIndex += SCAN_SIZE;
+
+      const posts = await Promise.all(batch.map((id) => this.getItem(id)));
+      found.push(...posts.filter((p) => p && p.type === "poll"));
+    }
+
+    return found.sort((a, b) => b.time - a.time);
+  }
+
+  /**
+   * IDs not yet present in the loaded feed.
    * @param {number[]} freshIds
    * @param {number} anchorId - ID of the first item currently shown in the feed.
    * @param {number[]} [loadedIds=[]]
