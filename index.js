@@ -12,6 +12,26 @@ const getPostType = function (post) {
   return "Story";
 };
 
+const buildPostCard = function (post) {
+  const type = getPostType(post);
+  return `
+    <div class="post-card ${type.toLowerCase()}">
+      <div class="post-header">
+        <span class="badge ${type.toLowerCase()}">${type}</span>
+        <span class="author">by ${post.by ?? "unknown"}</span>
+        <span class="time-ago">${timeAgo(post.time)}</span>
+      </div>
+      <h3 class="title">${post.title ?? "No title"}</h3>
+      ${post.url ? `<a class="link" href="${post.url}" target="_blank">Read more</a>` : ""}
+      <button class="comment-btn" data-id="${post.id}">
+        Load comments (${post.descendants ?? 0})
+      </button>
+      <div class="comments" id="comments-${post.id}"></div>
+    </div>
+  `;
+};
+
+
 const renderPosts = async function () {
   if (cacheManager.isFetching()) return;
 
