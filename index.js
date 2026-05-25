@@ -235,6 +235,7 @@ async function init() {
   await cacheManager.setFeed("newstories");
   await renderPosts();
   setupLazyLoading();
+  setupFilters()
   liveBanner.start();
 };
 
