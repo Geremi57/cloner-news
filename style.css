@@ -12,6 +12,7 @@ body {
   display: flex;
   gap: 10px;
   justify-content: center;
+  z-index: 1000;
 }
 
 .data {
@@ -43,9 +44,14 @@ body {
   padding: 8px;
 }
 
+.live-banner[hidden] {
+  display: none !important;
+}
+
 .live-banner {
-  position: fixed;
-  top: 12px;
+  position: absolute;
+  top: 100%;
+  margin-top: 6px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 1100;

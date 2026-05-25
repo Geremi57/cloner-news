@@ -79,12 +79,20 @@ class HackerNewsCacheManager {
   }
 
   /**
-   * Internal wrapper for fetch requests (replaces helper.js getJson).
+   * @typedef {Object} FetchJsonOptions
+   *
+   * @property {RequestCache} [cache] - When set, passed to fetch; otherwise browser default.
+   */
+
+  /**
+   * Internal wrapper for fetch requests.
    * @param {string} url
+   * @param {FetchJsonOptions} [options]
    * @returns {Promise<any>}
    */
-  async #getJson(url) {
-    const response = await fetch(url);
+  async #getJson(url, options = {}) {
+    const opts = options.cache ? { cache: options.cache } : {};
+    const response = await fetch(url, opts);
     const res = await response.json();
 
     if (!res) throw new Error("Error fetching data");
@@ -93,16 +101,17 @@ class HackerNewsCacheManager {
   }
 
   /**
-   * Internal retry logic for resilient fetching (replaces retryFetch).
+   * Internal retry logic for resilient fetching.
    * @param {string} url
    * @param {number} [retries=3]
-   * @param {number} [delay=500]
+   * @param {number} [delay=200]
+   * @param {FetchJsonOptions} [options]
    * @returns {Promise<any>}
    */
-  async #retryFetch(url, retries = 3, delay = 500) {
+  async #retryFetch(url, retries = 3, delay = 200, options = {}) {
     for (let i = 0; i < retries; i++) {
       try {
-        return await this.#getJson(url);
+        return await this.#getJson(url, options);
       } catch (err) {
         if (i === retries - 1) throw err;
 
@@ -113,7 +122,6 @@ class HackerNewsCacheManager {
 
   /**
    * Initializes a feed (e.g., topstories) and resets pagination state.
-   * Replaces `getIds()` but makes it dynamic for different feeds.
    * @param {"topstories"|"newstories"|"jobstories"} feedType
    * @returns {Promise<void>}
    */
@@ -128,11 +136,11 @@ class HackerNewsCacheManager {
 
   /**
    * Fetches an individual item using caching and retries.
-   * Replaces `itemFetch(id)`.
    * @param {number} id
+   * @param {FetchJsonOptions} [options]
    * @returns {Promise<HNItem>}
    */
-  async getItem(id) {
+  async getItem(id, options = {}) {
     if (this.#memoryCache.has(id)) {
       return /** @type {HNItem} */ (this.#memoryCache.get(id));
     }
@@ -159,6 +167,9 @@ class HackerNewsCacheManager {
 
     const item = await this.#retryFetch(
       `${HackerNewsCacheManager.#BASE_URL}/item/${id}.json`,
+      3,
+      200,
+      options,
     );
 
     if (item) {
@@ -171,7 +182,6 @@ class HackerNewsCacheManager {
 
   /**
    * Slices the next batch of IDs and fetches their data.
-   * Replaces `fetch()` logic.
    * @returns {Promise<HNItem[]>} An array of sorted items for the next page.
    */
   async fetchNextBatch() {
@@ -195,7 +205,6 @@ class HackerNewsCacheManager {
 
   /**
    * Fetches valid comments for a given array of comment IDs.
-   * Replaces `fetchComments(ids)`.
    * @param {number[]} ids - The 'kids' array from a parent item.
    * @returns {Promise<HNItem[]>} An array of valid, sorted comments.
    */
@@ -219,11 +228,13 @@ class HackerNewsCacheManager {
 
   /**
    * Fetches the latest feed ID list without altering pagination state.
+   * Uses reload cache mode for live-update polling.
    * @returns {Promise<number[]>}
    */
   async fetchFeedIds() {
     return this.#getJson(
       `${HackerNewsCacheManager.#BASE_URL}/${this.#currentFeedType}.json`,
+      { cache: "reload" },
     );
   }
 

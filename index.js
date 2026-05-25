@@ -11,7 +11,7 @@ const getPostType = function (post) {
   return "Story";
 };
 
-const buildPostCardHtml = function (post) {
+function buildPostCardHtml(post) {
   const type = getPostType(post);
 
   return `
@@ -36,7 +36,7 @@ const buildPostCardHtml = function (post) {
       <div class="comments" id="comments-${post.id}"></div>
     </div>
   `;
-};
+}
 
 const liveBanner = createLiveBannerController({
   getAnchorState: () => ({
@@ -174,7 +174,7 @@ function appendMore(posts) {
 }
 
 const init = async function () {
-  await cacheManager.setFeed("topstories");
+  await cacheManager.setFeed("newstories");
   await renderPosts();
   setupLazyLoading();
   liveBanner.start();

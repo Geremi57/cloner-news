@@ -25,21 +25,19 @@ function ensureLiveBanner() {
       <button type="button" class="live-banner-snooze" title="Snooze for 10 minutes">💤</button>
     </div>
   `;
-  document.body.append(banner);
+  document.querySelector(".filters").appendChild(banner);
 
   return banner;
 }
 
-function showLiveBanner(count) {
+function setLiveBannerCount(count) {
   const banner = ensureLiveBanner();
   banner.querySelector(".live-banner-label").textContent =
     formatNewPostsLabel(count);
-  banner.hidden = false;
 }
 
-function hideLiveBanner() {
-  const banner = document.querySelector(".live-banner");
-  if (banner) banner.hidden = true;
+function setLiveBannerVisibility(visible) {
+  ensureLiveBanner().hidden = !visible;
 }
 
 /**
@@ -54,9 +52,18 @@ export function createLiveBannerController({
   let newPostsBuffer = [];
   let liveInterval = null;
   let snoozeTimeout = null;
+  let hideUntilNextPoll = false;
+
+  function dismissBannerUntilNextPoll() {
+    hideUntilNextPoll = true;
+    setLiveBannerVisibility(false);
+  }
 
   async function checkForNewPosts() {
     if (snoozeTimeout) return;
+
+    const skipShow = hideUntilNextPoll;
+    hideUntilNextPoll = false;
 
     try {
       const { anchorId, loadedIds } = getAnchorState();
@@ -65,10 +72,20 @@ export function createLiveBannerController({
       const freshIds = await cacheManager.fetchFeedIds();
       const newIds = cacheManager.findNewFeedIds(freshIds, anchorId, loadedIds);
 
-      if (newIds.length === 0) return;
-
       newPostsBuffer = newIds;
-      showLiveBanner(newIds.length);
+
+      if (newIds.length === 0) {
+        setLiveBannerVisibility(false);
+        return;
+      }
+
+      setLiveBannerCount(newIds.length);
+
+      if (!skipShow) {
+        setLiveBannerVisibility(true);
+      } else {
+        setLiveBannerVisibility(false);
+      }
     } catch (err) {
       console.error("Live update failed", err);
     }
@@ -76,6 +93,8 @@ export function createLiveBannerController({
 
   async function loadNewPosts() {
     if (newPostsBuffer.length === 0) return;
+
+    dismissBannerUntilNextPoll();
 
     const ids = [...newPostsBuffer];
     const newPosts = await Promise.all(
@@ -86,8 +105,9 @@ export function createLiveBannerController({
     await onNewPostsLoaded(sorted, ids);
 
     newPostsBuffer = [];
-    hideLiveBanner();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }, 10);
   }
 
   function stop() {
@@ -103,9 +123,9 @@ export function createLiveBannerController({
   }
 
   function snooze() {
+    dismissBannerUntilNextPoll();
     stop();
     newPostsBuffer = [];
-    hideLiveBanner();
 
     clearTimeout(snoozeTimeout);
     snoozeTimeout = setTimeout(() => {
@@ -123,6 +143,7 @@ export function createLiveBannerController({
 
       if (e.target.closest(".live-banner-snooze")) {
         snooze();
+        return;
       }
     });
   }
