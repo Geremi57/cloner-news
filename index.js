@@ -178,13 +178,13 @@ async function appendMore(posts) {
 
   if (visible.length === 0) return;
 
-  document.querySelector(".data").insertAdjacentHTML(
-    "beforeend",
-    visible
-      .sort((a, b) => b.time - a.time)
-      .map(buildPostCard)
-      .join(""),
-  );
+  cachedPosts.push(...visible)
+
+ const container = document.querySelector(".data");
+  container.innerHTML = cachedPosts
+    .sort((a, b) => b.time - a.time)
+    .map(buildPostCard)
+    .join("")
 }
 
 const setupFilters = function () {
